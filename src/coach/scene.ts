@@ -61,7 +61,7 @@ export async function makeScene(canvas:HTMLCanvasElement,e:Exercise,current:View
      props=propsFor(propScene,e,v.mirror)
    }
    if(v.t!==lastT||flip){
-     j=coach.pose(sample(e.poses,v.t,v.mirror))
+     j=coach.pose(sample(e.poses,v.t,v.mirror),v.mirror)
      props(j)
      const bounds=envelope(Object.values(j),.12)
      shadow.position.set(bounds.center[0],-.012,bounds.center[2])

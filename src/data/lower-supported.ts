@@ -305,7 +305,7 @@ more('standing-strap-quad','Standing quad stretch with strap',still,Q,I,2,3,25,t
 
 more('dowel-ankle','Dowel ankle target drill',mobile,C,[F,S],1,4,25,true,43,
   frames([0,.5,1],t=>pose(plant(.811-.091*t,.213-.17*t),plant(.739-.091*t,-.268-.17*t,0,0,-30),
-    8,[reach([.212,.213,.44-.17*t],[.63,-1,0],up),hips],{offset:[0,0,.17*t]})),
+    8,[reach([.212,.213,.44-.17*t],[.63,-1,0]),hips],{offset:[0,0,.17*t]})),
   'Hold a dowel upright beside the outer edge of the front shoe, a little ahead of the toes. Set the other foot back.',
   'Glide the front knee toward the space just inside the dowel, keeping the heel grounded. Return without pushing from the stick.',
   'Use the dowel as a visual target. Do not hang your weight on it or force the ankle farther.',
