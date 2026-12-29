@@ -56,6 +56,8 @@ The catalog command prepares a spreadsheet-friendly CSV, example and schema in `
 
 ## Offline rendering tools
 
+The test suite runs every built-in movement through name lookup, import, sharing, a complete timed or manually confirmed session and backup restoration. It checks each declared contact exclusion and 500 reproducible combinations of planning constraints. A passing test confirms app behavior for those inputs. Check the physical setup, movement, exit and mirrored cue text separately.
+
 - `npm run atlas -- all` produces skeleton proof sheets and JSON diagnostics under `.cache/atlas/all/`.
 - `npx tsx scripts/studio.ts lower lo-standing-quad` renders one shaded model. `GROUP=review POSE=0.5 WIDTH=300 npx tsx scripts/studio.ts upper` renders a whole family. Optional settings include ANGLE, TILT, COLS, ROWS and MIRROR=1. Output goes to `.cache/studio/`.
 - `STILLS=1 npm run reel -- up-side-bend lo-draw-bow gym-goblet-squat` makes portrait guide cards. Omit STILLS to export a silent MP4 with FFmpeg and libx264 installed. Set OUT_DIR to choose a destination. Inspect text wrapping and equipment before sharing. Only the small posters and joint data ship to the phone.
