@@ -29,7 +29,7 @@ export function audit(e: Exercise) {
  for(const p of e.poses){
    const parts=Object.entries(p)
    for(const [key,value] of parts){
-     if(value==null||key==='lift'||key==='offset') continue
+     if(value==null||key==='lift'||key==='curve'||key==='offset'||key==='scapula') continue
      const vectors=(typeof value[0]==='number'?[value]:value) as V[]
      for(const v of vectors)if(!v||v.length!==3||!Number.isFinite(length(v))||length(v)<1e-5)errors.add('Invalid direction '+key)
    }

@@ -23,7 +23,7 @@ export function resolve(p:Pose):Required<Pose>{
   const spine=norm(p.spine??UP), pelvis=norm(p.pelvis??RIGHT), shoulders=norm(p.shoulders??RIGHT)
   const arm=unitPair(p.arm??pair([.11,-1,0])),elbow=unitPair(p.elbow??(p.arm?arm:pair([.04,-1,.09])))
   const neck=norm(p.neck??spine),gaze=norm(p.gaze??cross(shoulders,neck),FRONT)
-  return {spine,neck,gaze,pelvis,shoulders,arm,elbow,hand:unitPair(p.hand??elbow),
+  return {curve:p.curve??0,scapula:p.scapula??ZERO,spine,neck,gaze,pelvis,shoulders,arm,elbow,hand:unitPair(p.hand??elbow),
     thigh:unitPair(p.thigh??pair([.04,-1,.035])),shin:unitPair(p.shin??pair([.03,-1,-.035])),
     foot:unitPair(p.foot??pair([.1,0,1])),lift:p.lift??0,offset:p.offset??ZERO}
 }
@@ -31,7 +31,7 @@ export function mirrored(p:Pose){
  const d=resolve(p)
  for (const k of directions) d[k]=mirrorPair(d[k])
  for(const k of axes)d[k]=scale(reflect(d[k]),k==='shoulders'||k==='pelvis'?-1:1)
- d.offset=reflect(d.offset)
+ d.offset=reflect(d.offset);d.scapula=reflect(d.scapula)
  return d
 }
 // Interpolate orientations on the sphere, keeping bone lengths fixed.
@@ -48,16 +48,16 @@ export function sample(poses:Pose[],t:number,mirror=false):Required<Pose>{
  if(f>0){
    for(const k of axes)a[k]=slerp(a[k],b[k],f)
    for(const k of directions)for(const side of [0,1])a[k][side]=slerp(a[k][side],b[k][side],f)
-   a.lift+=f*(b.lift-a.lift); a.offset=mix(a.offset,b.offset,f)
+   a.curve+=f*(b.curve-a.curve);a.lift+=f*(b.lift-a.lift); a.offset=mix(a.offset,b.offset,f); a.scapula=mix(a.scapula,b.scapula,f)
  }
  return mirror?mirrored(a):a
 }
 
-export const jointNames=['hip','chest','head','nose','shoulderL','elbowL','wristL','handL','thighL','kneeL','ankleL','toeL','shoulderR','elbowR','wristR','handR','thighR','kneeR','ankleR','toeR'] as const
+export const jointNames=['hip','waist','chest','head','nose','shoulderL','elbowL','wristL','handL','thighL','kneeL','ankleL','toeL','shoulderR','elbowR','wristR','handR','thighR','kneeR','ankleR','toeR'] as const
 export type Joint=typeof jointNames[number]
 export type Joints=Record<Joint,V>
 export const sides=['L','R'] as const
-export const skeleton: [Joint,Joint,number][]=[['hip','chest',.15],['chest','head',.054],['head','nose',.02]]
+export const skeleton: [Joint,Joint,number][]=[['hip','waist',.14],['waist','chest',.15],['chest','head',.054],['head','nose',.02]]
 for(const s of sides)skeleton.push(
  ['hip','thigh'+s as Joint,.094],[('thigh'+s) as Joint,('knee'+s) as Joint,.084],
  [`knee${s}`,`ankle${s}`,.056],[`ankle${s}`,`toe${s}`,.055],
@@ -67,6 +67,7 @@ export function solve(pose:Pose):Joints {
  const p=resolve(pose), pts={} as Joints
  pts.hip=[0,0,0]
  pts.chest=scale(p.spine,.55)
+ pts.waist=step(scale(p.spine,.26),norm(cross(p.shoulders,p.spine),FRONT),p.curve)
  pts.head=step(pts.chest,p.neck,.19)
  pts.nose=step(pts.head,p.gaze,.107)
  let min=Math.min(-.104,pts.head[1]-.116,pts.chest[1]-.11)
@@ -76,7 +77,7 @@ export function solve(pose:Pose):Joints {
    const knee=pts[`knee${s}`]=step(hip,p.thigh[i],.45)
    const ankle=pts[`ankle${s}`]=step(knee,p.shin[i],.44)
    const toe=pts[`toe${s}`]=step(ankle,p.foot[i],.172)
-   const shoulder=pts[`shoulder${s}`]=step(pts.chest,p.shoulders,sign*.20)
+   const shoulder=pts[`shoulder${s}`]=step(plus(pts.chest,p.scapula),p.shoulders,sign*.20)
    const elbow=pts[`elbow${s}`]=step(shoulder,p.arm[i],.315)
    const wrist=pts[`wrist${s}`]=step(elbow,p.elbow[i],.27)
    const hand=pts[`hand${s}`]=step(wrist,p.hand[i],.17)

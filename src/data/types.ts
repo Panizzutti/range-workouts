@@ -17,6 +17,8 @@ export type V=[number,number,number]
 // Whole body shifted up so lowest point meets floor. Use lift to raise further (chair, bench, hanging). Poses are absolute, not deltas.
 export type Pair=[V,V]
 export interface Pose {
+ curve?:number; // signed displacement of the mid spine toward body front in metres.
+ scapula?:V; // offset applied to both shoulders in metres.
  spine?:V; // pelvis to shoulders, default [0,1,0]
  shoulders?:V; // right to left, default [1,0,0]
  pelvis?:V; // right hip to left, default [1,0,0]
@@ -32,9 +34,10 @@ export interface Exercise {
  contacts:Contact[]; // union of direct ground contact in setup, movement and exit. On a mat still counts! Feet means sole of foot.
  position:Position; level:1|2|3; rarity:1|2|3|4|5; unilateral:boolean; // if true, repeat mirrored side, left side first
  seconds:number; // recommended seconds per side for time-based, or time estimate for one gym set
- reps?:number; sets?:number; timed?:boolean; // gym sets
+ reps?:number; sets?:number; timed?:boolean; loop?:boolean; // gym sets
  setup:string; move:string; breathe:string; avoid:string; easier:string;
  poses:Pose[]; // minimum 2 distinct reliable keyframes, interpolated start toward hold (through intermediates), then back
  angle?:number; // camera yaw in degrees, 0 frontal, 90 from subject's left, defaults 27
  aliases?:string[];
+ support?:"chair-back"|"chair-seat"|"bench-seat"|"foot"|"heel"|"knee"|"forearm"|"palm"|"upper-back"|"seated"|"supine"|"chest"|"elbow"|"shoulder"|"toes"|"calf"|"hands"|"spine"|"hip"|"thigh"|"back"|"head";
 }
