@@ -82,6 +82,36 @@ export function writeData(data: Data) {
   return next
 }
 export const pendingWrites = () => queue
+// Only write a disposable diagnostic key. A probe cannot claim a profile
+// revision or affect another tab's unfinished workout.
+export async function testStorage() {
+  const id = 'diagnostic-' + uid()
+  try {
+    if (fallback) {
+      try {
+        localStorage.setItem(id, id)
+        return localStorage.getItem(id) === id
+      } finally {
+        localStorage.removeItem(id)
+      }
+    }
+    const c = await db()
+    try {
+      const tx = c.transaction(storeName, 'readwrite')
+      const [, value] = await Promise.all([
+        tx.store.put(id, id),
+        tx.store.get(id),
+        tx.store.delete(id),
+        tx.done,
+      ])
+      return value === id
+    } finally {
+      c.close()
+    }
+  } catch {
+    return false
+  }
+}
 export function readBackup(source: string, now = Date.now()) {
   const data = validateData(JSON.parse(source.replace(/^\uFEFF/, '')))
   const session = data.session

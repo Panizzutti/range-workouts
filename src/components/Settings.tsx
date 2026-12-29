@@ -34,6 +34,7 @@ import {
   Toggle,
 } from './Common'
 import { Contacts } from './Filters'
+import { DeviceCheck } from './DeviceCheck'
 
 export function Settings() {
   const { d, show, set, map, offlineReady, offlineDetail, go, toast } = useRange()
@@ -174,7 +175,7 @@ export function Settings() {
         <MenuRow
           icon={HeartPulse}
           title="Training tips & privacy"
-          copy={storageLabel() + ' · Range 1.1'}
+          copy={storageLabel() + ' · Range 1.2'}
           onClick={() => show({ kind: 'about' })}
         />
       </div>
@@ -199,6 +200,7 @@ export function About() {
           {offlineReady ? 'Check for updates' : 'Retry download'}
         </button>
       </div>
+      <DeviceCheck home={!!home} />
       {!home && (
         <>
           <Section name="Add to your Home Screen" />
@@ -241,7 +243,7 @@ export function About() {
       </ul>
       <p>
         The demos show approximate positions. Read the setup and form notes first, particularly with
-        equipment. A rarity rating describes familiarity, not training intensity.
+        equipment. Rarity and difficulty have separate ratings.
       </p>
       <Section name="Your privacy" />
       <p>

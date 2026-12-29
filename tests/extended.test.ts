@@ -2,7 +2,16 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { cueText } from '../src/audio'
-import { adaptPlan, daily, eligible, parsePrompt, reason, safePlan, shoeOnly } from '../src/builder'
+import {
+  adaptPlan,
+  daily,
+  eligible,
+  generate,
+  parsePrompt,
+  reason,
+  safePlan,
+  shoeOnly,
+} from '../src/builder'
 import { describeProblems, packProblems, readPack } from '../src/coach/authoring'
 import { parseRoutine } from '../src/coach/import'
 import { sample } from '../src/coach/pose'
@@ -33,6 +42,7 @@ import {
   skipMovement,
 } from '../src/session'
 import { readRoutineLink, routineLink } from '../src/sharing'
+import { applyTargets, readTargets, tunePlan } from '../src/targets'
 import { exerciseSeries, measureSeries } from '../src/trend'
 const item = (id: string) => toItem(library.get(id)!)
 const p = blank().prefs
@@ -67,6 +77,47 @@ test('links preserve structure, exclude personal attributes and enforce receivin
     routineLink({ ...r, items: [{ ...item('up-child'), ex: 'custom-123' }] }, 'https://range.example'),
     null,
   )
+})
+test('spoken movement counts, seconds per side and gym targets are honored offline', () => {
+  const gym = parsePrompt('4 gym exercises with dumbbells, three sets of eight, 90 seconds rest')
+  assert.deepEqual(gym.targets, { moves: 4, sets: 3, reps: 8, rest: 90 })
+  const lift = generate(gym)!
+  assert.equal(lift.items.length, 4)
+  assert.deepEqual(safePlan(lift, p), [])
+  assert.ok(lift.items.every((i) => i.reps === 8 && i.sets === 3 && i.rest === 90))
+  const flow = generate(parsePrompt('6 standing stretches, twenty-five seconds each, no equipment'))!
+  assert.equal(flow.items.length, 6)
+  assert.ok(flow.items.every((i) => i.secs <= 25 && i.secs >= 10))
+  assert.ok(
+    flow.items.every(
+      (i) => library.get(i.ex)?.position === 'standing' && library.get(i.ex)?.gear.length === 0,
+    ),
+  )
+  assert.deepEqual(safePlan(flow, p), [])
+  assert.deepEqual(readTargets('three by eight, rest 60 seconds'), { sets: 3, reps: 8, rest: 60 })
+  assert.deepEqual(readTargets('2×12, 45s between sets'), { sets: 2, reps: 12, rest: 45 })
+  assert.deepEqual(readTargets('reset targets', gym.targets), undefined)
+  assert.deepEqual(parsePrompt('hold for 100 seconds each, 5 sets').targets, { sets: 2, seconds: 45 })
+  assert.equal(parsePrompt('20 minutes of stretches').targets, undefined)
+  assert.equal(readTargets('make it shorter', flow.filters?.targets)?.moves, 3)
+})
+test('bulk timing changes preserve the original and cap holds and reps without adding weight', () => {
+  const base = { ...daily, filters: defaults }
+  const adjusted = tunePlan(base, { seconds: 45, sets: 5 }, p)
+  assert.notEqual(adjusted.id, base.id)
+  assert.ok(base.items.every((i) => i.secs === 30 && i.sets === 1))
+  assert.ok(adjusted.items.every((i) => i.secs <= 45 && i.sets === 2))
+  assert.deepEqual(safePlan(adjusted, p), [])
+  assert.ok(validateData({ ...blank(), saved: [adjusted] }))
+  const e = library.get('gym-bench-press')!
+  const load = { ...r.items[0], reps: 5, kg: 60 }
+  const changed = applyTargets(load, e, { sets: 3, reps: 10, rest: 90 })
+  assert.equal(changed.kg, 0)
+  assert.equal(changed.keepLoad, true)
+  assert.equal(changed.reps, 10)
+  assert.equal(changed.rest, 90)
+  assert.equal(applyTargets(load, e, { reps: 4 }).kg, 60)
+  assert.equal(load.kg, 60)
 })
 test('new gym circuit round preserves the active countdown, prior sets, and original routine', () => {
   let a = begin(r, p, library, 5000)

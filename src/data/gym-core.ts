@@ -173,7 +173,7 @@ const oppositeReach=[0,.5,1].map((t):Pose=>({
   thigh:[[.075,.01,-1],[-.075,.02+.167*t,-1]],shin:[[0,.044,-1],[0,.035+.164*t,-1]],
   foot:[[0,-.12,-1],[0,-.1,-1]]
 }))
-const floorTuck={...seated,contacts:['feet','hands','hips','knees','shins'] as NonNullable<typeof seated.contacts>}
+const floorTuck={...seated,contacts:['feet','hands','hips','knees','shins','thighs'] as NonNullable<typeof seated.contacts>}
 export const gymCore=[
   ex('Forearm plank',trunk,['glutes','shoulders'],[],[1,1,3,1],plankHold,
     'Kneel and set your elbows below your shoulders. Keep forearms parallel and hands relaxed. Step back onto the balls of your feet.',
@@ -272,7 +272,7 @@ export const gymCore=[
   ex('Hollow body hold',['abs'],['hip flexors','quads'],[],[2,2,2,1],[tuck,longHover],
     'Lie face up with knees bent above the hips and arms reaching alongside your legs. Lift the shoulder blades a little.',
     'Brace and extend your legs diagonally until you feel your abdomen working. Keep the arms reaching forward. Hold only as long as your back stays comfortable.',
-    air.hold,'Do not lower your legs until your back arches. Rest the head if the neck begins to tire.','Keep the knees tucked and shorten the hold.',{...floor,timed:true,seconds:15,angle:74,aliases:['Hollow hold']}),
+    air.hold,'Keep the legs high enough to hold your lower back steady against the floor. Bend your knees and rest your head before your back arches or neck tires.','Keep the knees tucked and shorten the hold.',{...floor,timed:true,seconds:15,angle:74,aliases:['Hollow hold']}),
   ex('Lying leg raise',['hip flexors','abs'],['quads'],[],[2,1,2,8],straightLift.reverse(),
     'Lie face up, arms at your sides, with the legs extended diagonally and knees soft. Choose a starting height that keeps your waist supported.',
     'Lift both legs toward vertical without swinging. Slowly return to the height at which your pelvis stays still.',
@@ -299,17 +299,17 @@ export const gymCore=[
     'Bend your knees toward waist height without swinging. Pause briefly, then lower with control. Step down well before your grip fatigues.',
     'Exhale as the knees rise. Breathe in during the descent.','Keep the shoulders stable. Avoid building momentum or jumping off a high bar.','Practice seated knee lifts or reverse crunches.',{...hang,angle:56,aliases:['Hanging knee tuck']}),
   ex('Hanging leg raise',['abs','hip flexors'],['quads','forearms','lats'],['pull-up bar'],[3,2,2,5],hangingTuck,
-    'Hang from a secure bar with hands shoulder-width, shoulders active and knees softly bent. Wait until your body is still.',
+    'Use a secure bar you can reach without jumping. Grip at shoulder width with thumbs wrapped, shoulders active and knees softly bent. Wait until your body is still.',
     'Raise both legs forward with a soft knee bend. Pause below horizontal, then lower slowly until the shoes are beneath you.',
-    'Exhale to lift. Inhale as you bring the feet back.','Avoid swinging, forcing the legs high or hanging until your grip fails.','Use a bent-knee raise or a lying leg raise.',{...hang,angle:63}),
+    'Exhale to lift. Inhale as you bring the feet back.','Avoid swinging or forcing the legs high. Finish while your grip is strong and put both feet on a stable surface before letting go.','Use a bent-knee raise or a lying leg raise.',{...hang,angle:63}),
   ex('Pallof press',['obliques','abs'],['shoulders','glutes'],cable,[1,2,2,9],pallof,
     'Stand with your left side toward a pulley set at chest height. Hold one handle with both hands against the front of your chest.',
-    'Press the handle straight ahead. Resist the cable pulling you sideways, pause for a count and return to your sternum. Switch sides.',
-    'Exhale through the press and breathe in as the hands return.','Keep both feet grounded and hips square. Use less load if you turn or lean.','Press the handle only halfway out.',{...one,angle:32,aliases:['Pallof press (Cable)','Cable anti-rotation press']}),
+    'Press the handle straight ahead. Resist the cable pulling you sideways, pause for a count and return to your sternum.',
+    'Exhale through the press and breathe in as the hands return.','Use less load if you turn or lean. Finish with the handle close to your chest. Step toward the pulley until the stack rests before turning around.','Press the handle only halfway out.',{...one,angle:32,aliases:['Pallof press (Cable)','Cable anti-rotation press']}),
   ex('Half-kneeling band press-out',['obliques','abs'],['glutes','shoulders'],band,[2,4,2,8],pallofHalf,
-    'Secure a light band on your left at chest height for kneeling. Pad the left knee and plant the right foot ahead. Hold the band at your chest.',
-    'Press both hands forward and keep the chest facing straight ahead. Pause, return slowly and switch the kneeling side and anchor direction.',
-    air.push,'Check the band and anchor. Avoid dropping the hips toward the pulley or twisting the front knee.','Stand in a wider stance or reduce band tension.',{...one,position:'kneeling',contacts:[...kneel,'hands'],angle:33,aliases:['Half kneeling Pallof press']}),
+    'Check the band for damage and secure it on your left at kneeling chest height. Use light tension. Pad the left knee and plant the right foot ahead. Hold the band at your chest.',
+    'Press both hands forward and keep the chest facing straight ahead. Pause and bring both hands slowly back to your chest.',
+    air.push,'Keep your hips level and front knee steady. Move closer to the anchor to take tension off the band before releasing it or turning around.','Stand in a wider stance or reduce band tension.',{...one,position:'kneeling',contacts:[...kneel,'hands'],angle:33,aliases:['Half kneeling Pallof press']}),
   ex('High-to-low cable chop',['obliques','abs'],['shoulders','glutes'],cable,[2,3,2,9],inclineChop,
     'Stand beside a high pulley on your left. Grip the handle with both hands just above your left shoulder, clear of the face.',
     'Guide both hands diagonally toward the opposite hip while bending the knees a little. Turn through the ribs and hips together. Return slowly.',
@@ -328,6 +328,6 @@ export const gymCore=[
     air.hold,'Keep a clear area around the ball. Do not let your hips sag or your feet slide.','Stay on your knees or rest forearms on a fixed bench.',{position:'plank',contacts:plank,support:'forearm',timed:true,seconds:15,angle:64}),
   ex('Prone opposite reach',['glutes','lower back'],['shoulders','upper back'],[],[1,3,2,8],oppositeReach,
     'Lie face down with arms reaching comfortably ahead and legs long. Keep your forehead close to the ground and gaze down.',
-    'Reach the left arm and right leg away from each other. Lift just clear of the floor and return softly. Repeat on the other diagonal.',
+    'Reach the left arm and right leg away from each other. Lift just clear of the floor, then return softly. Let both settle before the next reach.',
     'Breathe out as you lengthen and lift. Breathe in as you lower.','Keep the pelvis heavy and avoid throwing your head up or arching the lower back.','Lift one arm or one leg alone.',{...one,position:'prone',contacts:[...prone,'head','shoulders'],angle:59,aliases:['Alternating Superman','Swimmer']})
 ]

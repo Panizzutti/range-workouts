@@ -57,7 +57,7 @@ export const gentleArms=[
     [dart([-.269,.399,1]),dart(front),dart([.27,-.38,1])],
     'Sit on a steady chair and rest one forearm along your thigh with the hand free just past the knee. Face your palm mostly down.',
     'Lift the thumb side of the hand slightly toward you. Sweep diagonally down toward the little finger side, then retrace the same short path.',
-    'The elbow stays quiet. Keep your hand empty and slow down if the wrist clicks or catches.',
+    'Keep your elbow quiet and your hand empty. Stop if your wrist catches, locks or clicks painfully.',
     'Rest both forearms on the thighs and make a much shorter diagonal.',
     {...one,...flow,...chairOpts,angle:40,rarity:5,seconds:20,aliases:['Dart thrower motion','Diagonal wrist mobility']}),
   e('prayer-tilt','Prayer wrist tilts',['hands','forearms'],'shoulders',

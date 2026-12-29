@@ -9,10 +9,12 @@ import {
   generate,
   groupMap,
   parsePrompt,
+  requestFilters,
   reason,
   safePlan,
   shoeOnly,
   starters,
+  usedMoves,
 } from '../src/builder'
 import { auditCollection } from '../src/coach/audit'
 import { sideGuide, sideText } from '../src/coach/cues'
@@ -182,6 +184,79 @@ test('rare 15-minute chair stretch prompt generates only compatible movements', 
     assert.deepEqual(safePlan(r, p), [])
   }
 })
+test('natural floor phrases, mat contact and no weights stay hard constraints', () => {
+  for (const prompt of [
+    'I can’t get down onto the floor',
+    'I do not want to lie down on the floor',
+    'without going down to the ground',
+    'avoid exercises on the floor',
+    'dirty gym floor',
+    'I want to avoid touching the floor except the soles of my feet',
+    'no bare skin on the mat',
+    'the floor is too disgusting',
+  ]) {
+    const o = parsePrompt(prompt)
+    assert.ok(
+      noFloor.every((c) => o.avoid.includes(c)),
+      prompt,
+    )
+    assert.ok(eligible(exercises, o).every(shoeOnly), prompt)
+  }
+  assert.equal(parsePrompt('dirty gym floor').focus, 'stretch')
+  assert.deepEqual(parsePrompt('no wrists or elbows on the mat').avoid.sort(), [
+    'elbows',
+    'forearms',
+    'hands',
+  ])
+  assert.deepEqual(parsePrompt('no contact of my hands with the ground').avoid, ['hands'])
+  assert.deepEqual(parsePrompt('avoid leaning on hands or elbows').avoid.sort(), ['elbows', 'hands'])
+  const o = parsePrompt('gym, no weights or machines, avoid squats and push ups')
+  assert.ok(!o.gear.includes('cable') && !o.gear.includes('machine') && !o.gear.includes('dumbbells'))
+  assert.ok(o.exclude.includes('gym-bodyweight-squat') && o.exclude.includes('gym-push-up'))
+  assert.ok(o.exclude.includes('gym-wall-push-up'))
+  assert.ok(!eligible(exercises, o).some((e) => /squat|push.up/i.test(e.name)))
+  assert.ok(parsePrompt('no Qigong archer weight shifts').exclude.includes('lo-draw-bow'))
+})
+test('favorites and previously completed filters work locally, without serializing profile lists for AI', () => {
+  const d = blank()
+  d.stars = ['up-neck-tilt', 'up-cross-body', 'lo-standing-calf']
+  const start = Date.now() - 15000
+  const a = begin(daily, p, library, start)
+  d.history = [
+    finish(
+      confirmStep(confirmStep(a, undefined, start + 1000), undefined, start + 10000),
+      start + 10000,
+    ),
+  ]
+  assert.equal(d.history[0].logs.length, 1)
+  assert.deepEqual(usedMoves(d, 'week', start + 8 * 86400000).ids, [])
+  assert.deepEqual(usedMoves(d, 'ever', start + 8 * 86400000).ids, ['up-neck-tilt'])
+  const o = parsePrompt('use my favourites only, no repeats, dirty floor', defaults, d)
+  assert.deepEqual(o.onlyFavorites, d.stars)
+  assert.notEqual(o.onlyFavorites, d.stars)
+  assert.equal(o.avoidUsed?.period, 'week')
+  assert.deepEqual(
+    eligible(exercises, o)
+      .map((e) => e.id)
+      .sort(),
+    ['lo-standing-calf', 'up-cross-body'],
+  )
+  assert.equal(parseRoutine('up-neck-tilt 20 sec', o).plan, null)
+  assert.equal(parseRoutine('up-side-bend 20 sec', o).plan, null)
+  assert.ok(parseRoutine('up-cross-body 20 sec', o).plan)
+  const plan = generate(o, exercises, d.history)
+  assert.ok(plan)
+  assert.deepEqual(safePlan(plan, d.prefs), [])
+  assert.deepEqual(validateData({ ...d, saved: [plan] }).saved[0].filters, o)
+  const filters = JSON.stringify(requestFilters(o))
+  assert.ok(!filters.includes('up-neck-tilt') && !filters.includes('lo-standing-calf'))
+  const prompt = chatPrompt(o, exercises, 'favourites only')
+  assert.ok(!prompt.includes('up-neck-tilt') && prompt.includes('up-cross-body'))
+  assert.equal(parsePrompt('only new moves', o, d).avoidUsed?.period, 'ever')
+  assert.equal(parsePrompt('Allow repeats', o, d).avoidUsed, undefined)
+  assert.equal(parsePrompt('include non-favorites', o, d).onlyFavorites, undefined)
+  assert.equal(generate(parsePrompt('favorites only', defaults, blank())), null)
+})
 test('every generated, swapped and suggested plan respects hard filters', () => {
   const random = seeded()
   const prompts = [
@@ -219,6 +294,18 @@ test('daily and starter presets use real movement ids and deterministic session 
     assert.ok(duration(preset) > 0)
   }
   assert.ok(starters.find((r) => r.id === 'nofloor')?.items.every((i) => shoeOnly(x(i.ex))))
+})
+test('rare starter is six minutes with gentle, no-gear shoes-only movements and side changes', () => {
+  const r = starters.find((plan) => plan.id === 'rare')!
+  assert.equal(duration(r), 360)
+  assert.equal(r.items.length, 7)
+  for (const i of r.items) {
+    const e = x(i.ex)
+    assert.ok(e.rarity >= 4 && e.level === 1 && e.position === 'standing')
+    assert.ok(shoeOnly(e) && !e.gear.length && !isGym(e))
+  }
+  assert.equal(queue(r).filter((t) => t.kind === 'switch').length, 2)
+  assert.equal(safePlan(r, { ...p, hidden: ['lo-draw-bow'] }).length, 1)
 })
 test('automatic left, change, right flow logs only actual holds', () => {
   let a = begin(daily, p, library, 100000)

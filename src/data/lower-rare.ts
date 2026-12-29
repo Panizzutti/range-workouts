@@ -27,7 +27,7 @@ grounded('bow-empty','Bow stance to empty stance',mobile,[I,H,G],C,1,5,30,true,4
       reach(m=>[m.sign*.154,.325+.116*p,.271+.314*p],m=>[m.sign*.32,-1,-.44],up,.28),
       {offset:[0,0,z-.2]})
   }),
-  'Take a short staggered stance with the rear foot turned out slightly. Set both heels down and hold your hands in front of your ribs.',
+  'Step the right foot a little ahead. Turn the rear left foot out slightly. Keep both heels down and your hands in front of the ribs.',
   'Move onto the front foot and send both palms forward. Rock back toward the rear hip, letting the front toes float while the heel stays down.',
   'Keep the feet on separate tracks. Stop before the rear heel lifts or the front knee tips inward.',
   'Shorten the step and leave the front toes touching throughout.',

@@ -10,6 +10,7 @@ import {
   readBackup,
   readData,
   StorageConflict,
+  testStorage,
   writeData,
 } from '../src/persistence'
 import { begin } from '../src/session'
@@ -51,6 +52,15 @@ test('stale tab cannot overwrite a more recent training profile', async () => {
   db.close()
   await assert.rejects(writeData(blank()), StorageConflict)
   assert.ok((await readData()).session)
+})
+test('a device storage test leaves the profile, revision and keys untouched', async () => {
+  const db = await openDB('range-v1', 1)
+  const before = await db.getAll('profile')
+  const keys = await db.getAllKeys('profile')
+  assert.equal(await testStorage(), true)
+  assert.deepEqual(await db.getAll('profile'), before)
+  assert.deepEqual(await db.getAllKeys('profile'), keys)
+  db.close()
 })
 test('a damaged stored profile can be recovered only after a valid backup is selected', async () => {
   const db = await openDB('range-v1', 1)

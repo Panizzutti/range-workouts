@@ -10,6 +10,7 @@ import {
   toItem,
   uid,
   unique,
+  type Data,
   type History,
   type Item,
   type Options,
@@ -17,6 +18,7 @@ import {
   type Routine,
 } from './model'
 import { duration } from './session'
+import { applyTargets, readTargets, targetLabels } from './targets'
 
 export const groupMap: Record<string, Muscle[]> = {
   Hips: ['glutes', 'hip flexors', 'adductors', 'abductors'],
@@ -201,8 +203,12 @@ export function reason(e: Exercise, o: Options) {
   if (o.standing && e.position !== 'standing') return 'Standing only'
   if (o.position && o.position !== e.position) return 'Different position'
   if (o.kind && o.kind !== e.kind) return 'Different movement type'
+  if (o.targets?.reps && isGym(e) && isTimed(e)) return 'Requires a rep-based exercise'
   if (e.level > o.level) return 'Above your difficulty limit'
   if (e.rarity < o.rare) return 'Below your rarity filter'
+  if (o.onlyFavorites && !o.onlyFavorites.includes(e.id)) return 'Outside your favorites'
+  if (o.avoidUsed && o.avoidUsed.ids.includes(e.base ?? e.id))
+    return o.avoidUsed.period === 'ever' ? 'Already tried' : 'Used in the last seven days'
   if (
     o.exclude.includes(e.id) ||
     (!!e.base && o.exclude.includes(e.base)) ||
@@ -219,12 +225,132 @@ export const eligible = (db: Exercise[], o: Options) => db.filter((e) => !reason
 export function baseOptions(prefs: Prefs): Options {
   return { ...defaults, avoid: [...prefs.avoid], exclude: [...prefs.hidden] }
 }
-export function parsePrompt(input: string, o: Options = defaults): Options {
-  return interpret(input, o, clean, findMuscles)
+// For repeat filters a custom variation and its original demo count as the same
+// movement. Only completed exercises count, not skipped items on the plan.
+export type Personal = Pick<Data, 'stars' | 'history' | 'custom'>
+export function usedMoves(profile: Personal, period: 'week' | 'ever', now = Date.now()) {
+  const bases = new Map(profile.custom.map((e) => [e.id, e.base]))
+  const ids = unique(
+    profile.history
+      .filter((h) => h.start <= now && (period === 'ever' || h.start >= now - 7 * 86400000))
+      .flatMap((h) => h.logs.map((l) => bases.get(l.ex) ?? l.ex)),
+  )
+  return { period, ids }
+}
+const families: [RegExp, RegExp][] = [
+  [/\bsquats?\b/, /\bsquats?\b/],
+  [/\blunges?\b/, /\blunges?\b/],
+  [/\bpush ?ups?\b/, /\bpush ?ups?\b/],
+  [/\bpull ?ups?\b/, /\bpull ?ups?\b/],
+  [/\bchin ?ups?\b/, /\bchin ?ups?\b/],
+  [/\bdead ?lifts?\b/, /\bdead ?lifts?\b/],
+  [/\bplanks?\b/, /\bplanks?\b/],
+  [/\b(?:crunch(?:es)?|sit ?ups?)\b/, /\b(?:crunch(?:es)?|sit ?ups?)\b/],
+  [/\bbench press(?:es|ing)?\b/, /\bbench press|\b(?:incline|offset|neutral grip) dumbbell press/],
+  [
+    /\b(?:overhead|shoulder) press(?:es|ing)?\b/,
+    /\b(?:overhead|shoulder|standing dumbbell|kettlebell|half kneeling dumbbell) press/,
+  ],
+  [
+    /\b(?:twists?|twisting|rotations?)\b/,
+    /\b(?:twist|turn|rotation|rotating|pivot|spiral|windmill|rollover)\b/,
+  ],
+]
+const exerciseNames = exercises.map((e) => ({
+  id: e.id,
+  names: [e.name, ...(e.aliases ?? [])].map(clean),
+  search: clean([e.id, e.name, ...(e.aliases ?? [])].join(' ')),
+}))
+function omittedMovements(s: string) {
+  const ids = new Set<string>()
+  for (const match of s.matchAll(
+    /\b(?:no|avoid|avoiding|without|skip|exclude|excluding|except|never|don t include|do not include|can t do|cannot do|i hate) ([a-z0-9 ]{1,110}?)(?=\b(?:but|please|with|for|focus|target|using|instead|no|include|except|exclude|avoid)\b|$)/g,
+  )) {
+    const phrase = ' ' + match[1].trim() + ' '
+    const tests = families.filter(([request]) => request.test(phrase)).map(([, name]) => name)
+    for (const e of exerciseNames)
+      if (
+        tests.some((pattern) => pattern.test(e.search)) ||
+        e.names.some((name) => name.length >= 5 && phrase.includes(' ' + name + ' '))
+      )
+        ids.add(e.id)
+  }
+  return [...ids]
+}
+export function parsePrompt(input: string, o: Options = defaults, personal?: Personal): Options {
+  const request = clean(input).slice(0, 2400)
+  const next = interpret(request, o, clean, findMuscles)
+  next.targets = readTargets(input, o.targets)
+  if (
+    next.targets?.reps &&
+    next.focus === 'stretch' &&
+    !/stretch|mobility|flexibility|yoga/.test(request)
+  ) {
+    next.focus = 'gym'
+    next.kind = undefined
+  }
+  if (!next.targets) delete next.targets
+  if (next.targets?.sets && next.focus === 'stretch') next.targets.sets = Math.min(2, next.targets.sets)
+  if (next.targets && next.focus === 'gym') delete next.targets.seconds
+  if (next.targets && next.focus === 'stretch') {
+    delete next.targets.reps
+    delete next.targets.rest
+  }
+  next.exclude = unique([...next.exclude, ...omittedMovements(request)])
+  if (
+    /\b(?:any exercises?|whole library|all exercises?|not just (?:my )?favou?rites|include non favou?rites)\b/.test(
+      request,
+    )
+  )
+    next.onlyFavorites = undefined
+  else if (
+    /\b(?:(?:my|only|use|just|from|using) (?:my )?(?:favou?rites?|starred)|(?:favou?rites?|starred) only)\b/.test(
+      request,
+    ) ||
+    next.onlyFavorites
+  )
+    next.onlyFavorites = personal ? [...personal.stars] : (next.onlyFavorites ?? [])
+  if (
+    /\b(?:allow repeats?|repeats? (?:ok|okay|allowed)|use old moves|any exercises?|whole library|all exercises?)\b/.test(
+      request,
+    )
+  )
+    next.avoidUsed = undefined
+  else {
+    let period = next.avoidUsed?.period
+    if (
+      /\b(?:never (?:tried|used|done)|haven t (?:tried|used|done)|untried|only new (?:moves|movements|stretches|exercises)|new (?:moves|movements|stretches|exercises) only)\b/.test(
+        request,
+      )
+    )
+      period = 'ever'
+    else if (
+      /\b(?:no repeats?|avoid repeats?|skip repeats?|nothing from (?:this|last) week|avoid recent|skip recent|nothing recent|nothing i ve done (?:recently|this week))\b/.test(
+        request,
+      )
+    )
+      period = 'week'
+    if (period && personal) next.avoidUsed = usedMoves(personal, period)
+  }
+  return next
+}
+/** The server only needs the approved candidate list. Keep saved preferences
+ * and movement history out of the filters sent to the model. */
+export function requestFilters(o: Options) {
+  const { onlyFavorites, avoidUsed, exclude, ...filters } = o
+  return filters
 }
 export function previewOptions(o: Options) {
-  const parts = [o.minutes + ' min', titleFor(o.muscles), title(o.focus)]
+  const parts = [
+    ...(o.targets?.moves ? [] : [o.minutes + ' min']),
+    titleFor(o.muscles),
+    title(o.focus),
+    ...targetLabels(o.targets),
+  ]
   if (o.kind) parts.push(title(o.kind))
+  if (o.onlyFavorites) parts.push('Favorites only')
+  if (o.avoidUsed) parts.push(o.avoidUsed.period === 'ever' ? 'Never tried' : 'No repeats in 7 days')
+  if (o.skipMuscles.length) parts.push('Skip ' + o.skipMuscles.join(', '))
   if (o.rare >= 4) parts.push(o.rare === 5 ? 'Hidden gems' : 'Rare moves')
   if (noFloor.every((t) => o.avoid.includes(t))) parts.push('Shoes only')
   else if (o.avoid.length) parts.push('No floor on ' + o.avoid.join(', '))
@@ -247,7 +373,7 @@ export function rank(pool: Exercise[], o: Options, history: History[], random = 
       random() * 2 +
       (recent.has(e.id) ? -0.9 : 0) +
       (o.rare >= 4 ? (e.rarity - 3) * 0.4 : (4 - e.rarity) * 0.19) +
-      (o.gear.length && o.gear.length < 4 && e.gear.length ? 0.5 : 0),
+      (o.gear.length && o.gear.length < 4 && e.gear.length ? (o.focus === 'gym' ? 2.9 : 0.5) : 0),
   }))
   const chosen: Exercise[] = [],
     seen = new Map<Muscle, number>()
@@ -310,14 +436,17 @@ export function generate(
         (o.focus === 'gym' ? ' strength' : o.focus === 'mixed' ? ' circuit' : ' flow'),
       filters: structuredClone(o),
     }
-  for (let i = 0; i < Math.min(order.length, 36); i++) {
+  const count = o.targets?.moves
+  for (let i = 0; i < Math.min(order.length, count ?? 36); i++) {
     const e = order[i],
-      item = toItem(e, history, p.rest)
+      item = applyTargets(toItem(e, history, p.rest), e, o.targets)
     if (e.position === 'hanging' && e.level === 3 && o.level < 3) continue
     const before = duration(plan, p, map)
-    if (before >= budget * 0.99) break
+    if (!count && before >= budget * 0.99) break
     items.push(item)
-    if (isGym(e)) while (item.sets > 1 && duration(plan, p, map) > budget) item.sets--
+    if (count) continue
+    if (isGym(e) && !o.targets?.sets)
+      while (item.sets > 1 && duration(plan, p, map) > budget) item.sets--
     const after = duration(plan, p, map)
     if (before && after > budget && after - budget > budget - before) {
       items.pop()
@@ -335,7 +464,7 @@ export function generate(
     )
   }
   items.sort((a, b) => priority(a) - priority(b))
-  fitItems(items, budget, p, map)
+  if (!o.targets?.seconds && !count) fitItems(items, budget, p, map)
   return plan
 }
 export function alternatives(e: Exercise, o: Options, db = exercises, omit: string[] = []) {
@@ -464,6 +593,26 @@ export const daily = ready(
   0,
   30,
 )
+// Seven standing movements. The extra five seconds on the archer shifts
+// make six minutes including the standard preparation and side changes.
+const rareStarter = ready(
+  'rare',
+  'Rare standing flow',
+  [
+    'lo-cloud-hands',
+    'up-arm-wave',
+    'up-rib-glide',
+    'lo-draw-bow',
+    'lo-bow-empty',
+    'lo-elephant-walk',
+    'up-diagonal-lat',
+  ],
+  4,
+)
+rareStarter.items.find((i) => i.ex === 'lo-draw-bow')!.secs = 40
+rareStarter.filters = { ...defaults, minutes: 6, rare: 4, standing: true, avoid: noFloor }
+rareStarter.note =
+  'Warm up gently first. Clear space for both arms and take small steps. Keep the weight shifts shallow and use a comfortable reach.'
 export const starters = [
   ready(
     'desk',
@@ -497,6 +646,7 @@ export const starters = [
     ],
     3,
   ),
+  rareStarter,
   ready(
     'nofloor',
     'Off the floor',

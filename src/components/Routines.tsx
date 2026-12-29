@@ -39,6 +39,7 @@ import {
   displayWeight,
   gearOf,
   labelGear,
+  longTime,
   minutes,
   primaryOf,
   title,
@@ -48,11 +49,13 @@ import {
   type Item,
   type Options,
   type Routine,
+  type Targets,
 } from '../model'
 import { copyText, shareFile } from '../persistence'
 import { duration } from '../session'
 import { routineLink } from '../sharing'
 import { useRange } from '../store'
+import { tunePlan } from '../targets'
 import {
   Counter,
   ExerciseRow,
@@ -87,10 +90,97 @@ function useRoutineActions(plan: Routine) {
   })
   return { saved, gear, restricted, rules, allowed }
 }
+function AdjustAll({
+  plan,
+  close,
+  apply,
+}: {
+  plan: Routine
+  close: () => void
+  apply: (v: Routine) => void
+}) {
+  const { d, map } = useRange()
+  const [values, set] = useState<Targets>({})
+  const moves = plan.items.map((i) => map.get(i.ex)!)
+  const stretch = moves.some((e) => !isGym(e))
+  const gym = moves.some(isGym)
+  const sets = moves.some((e) => !isTimed(e))
+  const adjusted = tunePlan(plan, values, d.prefs, map)
+  const cost = (v: Routine) => longTime(duration(v, d.prefs, map))
+  const changed = Object.values(values).some(Boolean)
+  const input = (key: keyof Targets, title: string, list: number[], unit = '') => (
+    <section>
+      <h3>{title}</h3>
+      <div className="chips">
+        <button aria-pressed={!values[key]} onClick={() => set((x) => ({ ...x, [key]: undefined }))}>
+          Keep
+        </button>
+        {list.map((v) => (
+          <button
+            key={v}
+            aria-pressed={values[key] === v}
+            onClick={() => set((x) => ({ ...x, [key]: v }))}
+          >
+            {v}
+            {unit}
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+  const capped = adjusted.items.filter(
+    (it, k) => !isGym(moves[k]) && values.seconds && it.secs < values.seconds,
+  ).length
+  const resetLoad = adjusted.items.some((it, k) => it.kg === 0 && plan.items[k].kg > 0)
+  return (
+    <Sheet
+      title="Adjust all exercises"
+      close={close}
+      back
+      foot={
+        <button className="primary" disabled={!changed} onClick={() => apply(adjusted)}>
+          Review copy · {cost(adjusted)}
+        </button>
+      }
+    >
+      <div className="filter-stack">
+        <div className="callout">
+          <h3>
+            {cost(plan)} → {cost(adjusted)}
+          </h3>
+          <p>Change several targets together. Your original stays unchanged.</p>
+        </div>
+        {stretch && input('seconds', 'Stretch time per side', [15, 20, 25, 30, 40, 45], 's')}
+        {input('sets', 'Sets per exercise', gym ? [1, 2, 3, 4, 5] : [1, 2])}
+        {sets && input('reps', 'Reps per strength set', [5, 6, 8, 10, 12, 15, 20])}
+        {gym && input('rest', 'Gym rest between sets', [45, 60, 75, 90, 120, 180], 's')}
+        {stretch && (
+          <p className="caption">
+            Stretching is capped at two sets. Shorter intervals still apply for exercises with a lower
+            suggested maximum.
+          </p>
+        )}
+        {!!capped && (
+          <Message>
+            {capped}{' '}
+            {capped === 1 ? 'exercise keeps a shorter interval' : 'exercises keep shorter intervals'}.
+          </Message>
+        )}
+        {resetLoad && (
+          <Message>
+            Higher rep targets clear the previous load. Choose a comfortable weight before you log each
+            set.
+          </Message>
+        )}
+      </div>
+    </Sheet>
+  )
+}
 export function PlanDetails({ plan, shared = false }: { plan: Routine; shared?: boolean }) {
   const { d, map, db, show, save, start, toast, set, replace } = useRange()
   const { saved, gear, restricted, rules, allowed } = useRoutineActions(plan)
   const [sharing, share] = useState(false)
+  const [adjusting, adjust] = useState(false)
   const [preview, propose] = useState<ReturnType<typeof adaptPlan>>()
   const primary = primaryOf(plan, map)
   const contact = unique(plan.items.flatMap((it) => map.get(it.ex)!.contacts)).filter(
@@ -148,7 +238,7 @@ export function PlanDetails({ plan, shared = false }: { plan: Routine; shared?: 
                 ...toItem(choice, d.history, d.prefs.rest),
                 secs:
                   isTimed(choice) && !isGym(choice)
-                    ? Math.min(it.secs, choice.seconds * 1.5)
+                    ? Math.min(it.secs, Math.round(choice.seconds * 1.5))
                     : choice.seconds,
                 group: it.group,
                 onlySide: choice.unilateral ? it.onlySide : undefined,
@@ -290,10 +380,25 @@ export function PlanDetails({ plan, shared = false }: { plan: Routine; shared?: 
         </Sheet>
       )}
       {plan.note && <Message>{plan.note}</Message>}
+      {adjusting && (
+        <AdjustAll
+          plan={plan}
+          close={() => adjust(false)}
+          apply={(copy) => {
+            adjust(false)
+            show({ kind: 'plan', plan: copy })
+          }}
+        />
+      )}
       <Section name="Exercises">
-        <button className="text-button" onClick={() => show({ kind: 'edit', plan })}>
-          Edit
-        </button>
+        <div className="inline">
+          <button className="text-button" onClick={() => adjust(true)}>
+            Adjust all
+          </button>
+          <button className="text-button" onClick={() => show({ kind: 'edit', plan })}>
+            Edit
+          </button>
+        </div>
       </Section>
       <div className="list">
         {plan.items.map((it, i) => {

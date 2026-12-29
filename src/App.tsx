@@ -11,7 +11,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { prepareAudio } from './audio'
-import { safePlan } from './builder'
+import { daily, safePlan, starters } from './builder'
 import { Brand, Icon } from './components/Common'
 import { CustomExercise, ExerciseDetail, Explore } from './components/Explore'
 import { HistoryView, Measures, Past, Plates, Progress, RecordView } from './components/Progress'
@@ -117,6 +117,15 @@ export function Application({ initial }: { initial: Data }) {
   useEffect(() => {
     function receive() {
       if (d.session) return
+      if (location.hash.startsWith('#routine=')) {
+        const id = location.hash.slice('#routine='.length)
+        const plan = [daily, ...starters].find((r) => r.id === id)
+        history.replaceState(null, '', location.pathname)
+        navigate('today')
+        if (plan) stack([{ kind: 'plan', plan }])
+        else toast('Routine unavailable. Check for an update or choose another routine.')
+        return
+      }
       if (location.hash.startsWith('#exercise=')) {
         const ex = location.hash.slice('#exercise='.length)
         history.replaceState(null, '', location.pathname + '#explore')

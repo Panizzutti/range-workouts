@@ -62,7 +62,7 @@ async function catalog() {
       Keyframes: e.poses.length,
       ID: e.id,
     })),
-    { escapeFormulae: true },
+    { escapeFormulae: true, newline: '\n' },
   )
   await writeFile(join(output, 'Range-exercises.csv'), '\uFEFF' + csv)
   await writeFile(join(output, 'example-movement.json'), JSON.stringify(demo[0], null, 2) + '\n')

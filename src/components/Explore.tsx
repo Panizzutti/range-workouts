@@ -38,7 +38,6 @@ import {
   labelGear,
   levelLabel,
   longTime,
-  noFloor,
   rarityLabel,
   title,
   toggle,
@@ -63,7 +62,7 @@ import {
   Segment,
   Sheet,
 } from './Common'
-import { Filters, type BrowseFilters } from './Filters'
+import { Filters, useFloorMode, type BrowseFilters } from './Filters'
 import { MuscleMap, MuscleSelector } from './Muscles'
 import { MovementTrends } from './Trends'
 const popular = [
@@ -116,7 +115,7 @@ export function Explore({
     set({ ...f, o: { ...f.o, ...p } })
     more(24)
   }
-  const dirty = noFloor.every((x) => o.avoid.includes(x))
+  const { dirty, toggleFloor, floorLocked } = useFloorMode(o.avoid, d.prefs.avoid)
   const valid = useMemo(() => {
     const s = clean(q),
       words = s.split(' '),
@@ -218,7 +217,8 @@ export function Explore({
         <div className="chips scroller">
           <button
             aria-pressed={dirty}
-            onClick={() => patch({ avoid: dirty ? d.prefs.avoid : unique([...noFloor, ...o.avoid]) })}
+            disabled={floorLocked}
+            onClick={() => patch({ avoid: toggleFloor(!dirty) })}
           >
             <Footprints size={15} /> Dirty floor
           </button>

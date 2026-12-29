@@ -231,8 +231,8 @@ export function parseRoutine(
       sets: x.sets ?? (mode === 'history' ? 1 : base.sets),
       reps: x.reps ?? base.reps,
       rest: x.rest ?? base.rest,
-      kg: isGym(e) ? (x.kg ?? base.kg) : 0,
-      keepLoad: x.kg !== undefined,
+      kg: isGym(e) ? (x.kg ?? (x.reps && x.reps > base.reps ? 0 : base.kg)) : 0,
+      keepLoad: x.kg !== undefined || !!(x.reps && x.reps > base.reps),
       secs: Math.min(cap, secs),
     })
   }
@@ -279,9 +279,21 @@ export function chatPrompt(o: Options, db: Exercise[], prompt: string, setup = 1
       ' seconds for setup and ' +
       change +
       ' for side switches. Use one entry per movement. No medical advice.',
-    'Each row contains id, exercise, primary muscles, seconds per side, sides, sets and reps.',
+    'Each row contains id, exercise, style, primary muscles, gear, floor contacts, rarity out of 5, seconds per side, sides, sets and reps.',
     ...pool.map((x) =>
-      [x.id, x.name, x.targets.join('/'), x.seconds, x.side ? 2 : 1, x.sets, x.reps].join(' | '),
+      [
+        x.id,
+        x.name,
+        x.kind,
+        x.targets.join('/'),
+        x.gear.join('/') || 'none',
+        x.contacts.join('/') || 'none',
+        x.rarity,
+        x.seconds,
+        x.side ? 2 : 1,
+        x.sets,
+        x.reps,
+      ].join(' | '),
     ),
   ].join('\n')
 }

@@ -16,7 +16,7 @@ These previews use the app’s actual 3D mesh, poses and cues. The app also lets
 
 1. Open [Range](https://range-workouts.placidwoodpecker5.chatgpt.site/) in Safari. Tap **Share → Add to Home Screen**. Choose **Open as Web App** if offered and tap **Add**.
 2. Launch **Range from the new icon** while online. Open **Settings** and wait for **Ready offline**. The first download includes the complete exercise library and 3D demonstrations.
-3. Tap **Test sound**. Turn up media volume and choose a downloaded English voice in iOS if needed. Start a short session in Airplane Mode to check offline use.
+3. Switch to Airplane Mode. Tap **Settings → Ready offline → Check this device** to verify the contents of every saved app file, test a local write and read, and check device support. Request persistent storage if offered. Tap **Test sound** in Settings. Turn up media volume and choose a downloaded English voice in iOS if needed. Start a short session to check audio and movement playback.
 4. Save an initial backup through **Settings → Backup & restore → Save full backup → Save to Files**. You can choose iCloud Drive. Repeat after important changes.
 
 Keep the app visible while training. The screen wake lock depends on iOS, battery settings and browser support. Range pauses when hidden so an interruption cannot silently complete your session. If the device suspends playback, open Range and tap Resume. If WebGL is unavailable, the pose viewer keeps the joint animation and controls available.
@@ -25,7 +25,11 @@ Safari and a Home Screen installation may keep separate data. Use the same icon 
 
 ## Try a session
 
+Try the [six-minute Rare standing flow](https://range-workouts.placidwoodpecker5.chatgpt.site/#routine=rare) in **Today → View all**. Seven beginner movements include cloud hands, an arm wave and archer weight shifts. Only shoe soles touch the floor. No gear is needed. The six minutes include the default preparation and side switches.
+
 - **Coach** understands requests like “10 minutes of gentle hip and shoulder stretches, dirty floor, no equipment” and “5 minutes of rare seated mobility in a chair.” Try Shorter, Shuffle or Rare version. Check the interpreted filters and time estimate before starting.
+- **My library** in Coach preferences lets you ask for “my favorites only”, “no repeats” for the last seven days, or “only new moves” for exercises you have never logged. The check runs on the device. Skipping a movement leaves it available. A saved routine keeps its original selection when you repeat it.
+- **Adjust all** changes a whole routine in one go. Try “6 standing stretches, 25 seconds each, no equipment” or “4 gym exercises with dumbbells, 3 sets of 8, 90 seconds rest.” Explicit exercise counts take priority over the duration estimate. A shorter limit may apply for a particular stretch. Raising the rep target clears previous loads in the adjusted copy.
 - **Explore** has 500 stretching and mobility movements and 300 strength and conditioning exercises. Tap a body region or filter by muscle, equipment, position, style, difficulty, rarity and floor contact. Open a movement to see setup, action, breathing, form checks, an easier option, the muscle map and your history.
 - **Dirty floor** allows only shoe soles on the ground, including setup and exit. A mat counts as ground. Chairs, walls and benches are separate supports, so choose the equipment you have and check that it is clean and stable. You can exclude hands, knees, head and other body parts individually. **Settings → Always avoid** persists across searches, imports, plans and swaps.
 - **Make shoes only** and **Replace conflicts** preview a revised copy. Alternatives must share a primary target and cannot be harder. If a replacement is unavailable, the conflict stays visible and Start stays disabled.

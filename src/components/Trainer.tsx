@@ -23,6 +23,7 @@ import {
   generate,
   parsePrompt,
   previewOptions,
+  requestFilters,
   safePlan,
   titleFor,
 } from '../builder'
@@ -43,6 +44,7 @@ import {
 } from '../model'
 import { copyText } from '../persistence'
 import { duration } from '../session'
+import { applyTargets } from '../targets'
 import { useRange } from '../store'
 import {
   Counter,
@@ -57,7 +59,7 @@ import {
   Sheet,
   Toggle,
 } from './Common'
-import { Filters } from './Filters'
+import { Filters, useFloorMode } from './Filters'
 type Access = { ready: boolean; owner: boolean; signedIn: boolean; setupId?: string }
 function useAccess() {
   const { online } = useRange()
@@ -322,7 +324,7 @@ export function Trainer() {
   async function ask(input: string, useAPI = api) {
     if (busy) return
     const question = input.trim() || 'Build my workout'
-    const updated = parsePrompt(question, o)
+    const updated = parsePrompt(question, o, d)
     updated.avoid = unique([...updated.avoid, ...d.prefs.avoid, ...o.avoid])
     updated.exclude = unique([...updated.exclude, ...d.prefs.hidden])
     change(updated)
@@ -341,11 +343,23 @@ export function Trainer() {
       )
       return
     }
-    const candidates = candidateList(updated, useAPI ? db.filter((e) => !e.base) : db, [])
+    const available = useAPI ? db.filter((e) => !e.base) : db
+    // Shuffle away from the previous suggestion if there are enough substitutes.
+    // Only the explicit repeat filter rules out past sessions.
+    const previousIds = new Set(lastPlan?.items.map((it) => it.ex))
+    const shuffle = /\b(?:different (?:moves|exercises)|shuffle|change the moves)\b/i.test(question)
+    const unseen =
+      shuffle && previousIds.size
+        ? eligible(available, updated).filter((e) => !previousIds.has(e.id))
+        : []
+    const dbForTurn = unseen.length >= previousIds.size && previousIds.size ? unseen : available
+    const candidates = useAPI ? candidateList(updated, dbForTurn, []) : eligible(dbForTurn, updated)
     if (!candidates.length) {
       finish(
         question,
-        'No exercises meet every filter. Try adjusting the target, available equipment or rarity. I kept all your exclusions.',
+        updated.onlyFavorites && !updated.onlyFavorites.length
+          ? 'No favorites yet. Tap the heart in an exercise guide, or switch off Favorites only in preferences.'
+          : 'No exercises meet every filter. Try adjusting the target, available equipment or rarity. I kept all your exclusions.',
         source,
       )
       return
@@ -358,8 +372,7 @@ export function Trainer() {
           body: JSON.stringify({
             prompt: question,
             filters: {
-              ...updated,
-              exclude: [],
+              ...requestFilters(updated),
               setupSeconds: d.prefs.prepare,
               sideSwitchSeconds: d.prefs.switchTime,
             },
@@ -393,6 +406,13 @@ export function Trainer() {
           safePlan(result.plan, d.prefs, map).length
         )
           throw Error('The plan conflicted with your filters.')
+        // The user’s requested set targets also apply to an online suggestion.
+        // A model can select exercises, but cannot override these local caps.
+        if (updated.targets) {
+          result.plan.items = result.plan.items
+            .slice(0, updated.targets.moves)
+            .map((it) => applyTargets(it, map.get(it.ex)!, updated.targets))
+        }
         if (data.usage)
           set((d) => ({
             ...d,
@@ -416,7 +436,7 @@ export function Trainer() {
       }
       return
     }
-    const plan = generate(updated, db, d.history, d.prefs)
+    const plan = generate(updated, dbForTurn, d.history, d.prefs)
     if (!plan) {
       finish(
         question,
@@ -429,9 +449,26 @@ export function Trainer() {
     const tips = [
       noFloor.every((t) => updated.avoid.includes(t)) ? 'Only your shoes touch the ground.' : '',
       updated.rare >= 4 ? 'Every move is rated at least ' + updated.rare + '/5 for rarity.' : '',
-      diff > 30
-        ? 'The closest fit is ' + minutes(duration(plan, d.prefs, map)) + ' minutes with these filters.'
+      updated.targets?.moves && plan.items.length < updated.targets.moves
+        ? 'Only ' + plan.items.length + ' matching movements were available.'
         : '',
+      updated.targets?.seconds &&
+      plan.items.some(
+        (i) =>
+          i.secs < updated.targets!.seconds! &&
+          !['strength', 'conditioning'].includes(map.get(i.ex)!.kind),
+      )
+        ? 'Some intervals are shorter to stay within the movement guidance.'
+        : '',
+      updated.targets?.moves
+        ? 'These targets take about ' +
+          minutes(duration(plan, d.prefs, map)) +
+          ' minutes with transitions.'
+        : diff > 30
+          ? 'The closest fit is ' +
+            minutes(duration(plan, d.prefs, map)) +
+            ' minutes with these filters.'
+          : '',
     ]
     finish(
       question,
@@ -441,7 +478,7 @@ export function Trainer() {
       plan,
     )
   }
-  const dirty = noFloor.every((t) => o.avoid.includes(t))
+  const { dirty, toggleFloor, floorLocked } = useFloorMode(o.avoid, d.prefs.avoid)
   const clear = () => {
     change(baseOptions(d.prefs))
     write('')
@@ -560,12 +597,22 @@ export function Trainer() {
                 <button onClick={() => ask('Make it shorter')}>Shorter</button>
                 <button onClick={() => ask('Different moves')}>Shuffle</button>
                 <button onClick={() => ask('Make it rare')}>Rare version</button>
+                {o.avoidUsed && <button onClick={() => ask('Allow repeats')}>Allow repeats</button>}
+                {o.onlyFavorites && (
+                  <button onClick={() => ask('Include non-favorites')}>Include other moves</button>
+                )}
+                {o.targets && (
+                  <button onClick={() => ask('Use suggested targets')}>Suggested targets</button>
+                )}
                 <button onClick={clear}>Start over</button>
               </div>
               <div ref={end} />
             </div>
           )}
           <div className="composer panel">
+            <button type="button" className="text-button prompt-rules" onClick={() => filter(true)}>
+              {previewOptions(o)}
+            </button>
             <textarea
               ref={form}
               rows={2}
@@ -620,6 +667,7 @@ export function Trainer() {
                 patch({
                   focus: x,
                   kind: undefined,
+                  targets: undefined,
                   gear: x === 'stretch' ? [] : [...equipment],
                   minutes: x === 'gym' && o.minutes === 10 ? 30 : o.minutes,
                 })
@@ -638,7 +686,8 @@ export function Trainer() {
               title="Dirty floor"
               copy="Shoes only, even during setup"
               value={dirty}
-              change={(on) => patch({ avoid: on ? unique([...noFloor, ...o.avoid]) : d.prefs.avoid })}
+              disabled={floorLocked}
+              change={(on) => patch({ avoid: toggleFloor(on) })}
             />
             <Toggle
               title="Rare movements"
@@ -689,7 +738,7 @@ export function Trainer() {
       {filters && <Filters options={o} close={() => filter(false)} onDone={change} coach />}
       {dialog === 'paste' && (
         <AIImport
-          options={parsePrompt(prompt, o)}
+          options={parsePrompt(prompt, o, d)}
           prompt={prompt}
           embeddedClose={() => setDialog(null)}
         />

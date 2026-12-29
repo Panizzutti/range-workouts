@@ -46,7 +46,7 @@ low('kneeling-flexor','Half-kneeling hip flexor stretch',still,I,[G,Q],1,1,30,tr
 
 low('low-lunge','Low lunge reach',still,[I,Q],A,2,2,25,true,50,
   [lunge(5,prayer),lunge(22,high)],
-  'From a padded half kneel, set the other foot flat well ahead of you. Bring your hands in front of the chest.',
+  'Rest the left knee on padding and set the right foot flat ahead, with the feet hip-width apart. Bring your hands in front of the chest.',
   'Reach both arms upward as you let the hips drift forward a little. Lift through the crown and relax the front of the kneeling hip.',
   'Keep the pelvis slightly tucked. Avoid hanging into the lower back or forcing a deeper lunge.',
   'Keep the hands at your waist and make a shorter forward shift.',
@@ -131,18 +131,18 @@ low('side-lunge-kneel','Half-kneeling lateral rocks',mobile,[A,G],C,2,4,25,true,
 low('kneeling-quad-strap','Half-kneeling strap quad stretch',still,[Q,I],G,2,4,20,true,66,
   frames([0,1],q=>pose([arc(-8),[0,.636+.56*q,-1],[0,-.5,-1]],plant(.417,.398),6,
     [reach([.171,.028,-.173]),brace])),
-  'Loop a strap around the working foot before taking a padded half kneel on that leg. Place the other foot flat in front.',
+  'While seated on the floor, fit a loose strap around the left foot. Use your hands to come to a padded half kneel, left knee down and right foot ahead. Keep the strap clear of both knees.',
   'Hold the strap on the kneeling side. Bend the rear knee to lift the heel and take up only the slack, keeping the hips gently tucked.',
-  'Avoid levering your heel toward your seat. Stop at any strain on the front of the rear knee.',
+  'Avoid pulling the heel toward your seat. Stop at knee strain. Lower the foot and remove the strap while still on the floor.',
   'Rest the foot on the mat and do a plain kneeling hip flexor stretch.',
-  {gear:['strap'],support:'foot',aliases:['Strap couch stretch preparation']})
+  {gear:['strap'],support:'foot',contacts:[...kneeling,'hips','thighs'],aliases:['Strap couch stretch preparation']})
 
 low('couch-stretch','Low couch stretch',still,[Q,I],G,2,3,20,true,71,
   frames([0,1],q=>pose([arc(-4-6*q),[0,.791,-.588],[0,-.071,-1]],plant(.414,.463-.048*q),
     19-14*q,[hips,brace],{offset:[0,0,.048*q]})),
-  'Use a padded knee rest and a low, fixed bench. Place the top of your rear shoe on the near edge with the other foot planted ahead.',
+  'Begin on hands and knees with padding under the left knee and a low, fixed bench behind you. Rest the top of the left shoe on the bench, then plant the right foot ahead.',
   'Squeeze the glute on the kneeling side and bring the chest a little taller. Stop as soon as the front thigh lengthens.',
-  'Keep ample space between your knee and the bench. Avoid forcing your heel toward your seat or arching your back.',
+  'Leave plenty of space between knee and bench. Stop before your back arches. Brace on your hands and lower the rear foot before standing.',
   'Start with the rear foot on the floor and a thicker knee pad.',
   {gear:['bench'],support:'foot',aliases:['Couch stretch','Rear-foot-elevated quad stretch']})
 
@@ -218,7 +218,7 @@ allFours('frog','Supported frog stretch',still,A,[G,O],2,3,25,false,21,
   frames([21,34],q=>both(lateralKnee(q),77,handTarget(.241,-sink(q)+.055,.535),{neck:[0,.26,1]})),
   'Begin on a cushioned surface on all fours. Move the knees a little wider than the hips, keeping hands supported in front.',
   'Point the shins comfortably behind you. Let the pelvis settle slightly between the thighs until the inner hips feel a mild stretch.',
-  'Keep the opening modest. Never slide your knees apart under body weight or force your pelvis down.',
+  'Never push the pelvis down or slide loaded knees apart. Use your hands to take some weight and bring one knee in at a time to finish.',
   'Bring the knees closer together and remain high on your hands.',
   {aliases:['Frog pose','Mandukasana','Quadruped frog']})
 

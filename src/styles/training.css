@@ -108,6 +108,18 @@
 .composer:focus-within {
   border-color: #78f3b49c;
 }
+.composer .prompt-rules {
+  display: block;
+  max-width: 100%;
+  min-height: 36px;
+  margin: -7px 0 9px;
+  padding: 5px 3px 8px;
+  color: var(--mint);
+  font-size: 0.79rem;
+  text-align: left;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
 .composer textarea {
   border: 0;
   background: transparent;

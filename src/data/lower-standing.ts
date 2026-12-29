@@ -33,7 +33,7 @@ const wing:Arms=m=>[[m.sign*.81,-.33,.72],[m.sign*.64,-.17,.77]]
 
 addMove('standing-quad','Standing quad stretch',still,Q,I,2,1,25,true,64,
   [standingQuad(143),standingQuad(149,6)],
-  'Stand tall on one soft knee. Bend the other knee and catch the ankle with the hand on that side.',
+  'Balance on the right foot with that knee soft. Bend the left knee and cradle the ankle with your left hand if it comes within easy reach.',
   'Bring the thighs nearly parallel. Gently tuck the tailbone until you feel the front of the bent thigh lengthen.',
   'Keep the heel free of pressure. Release your grip if the kneecap feels compressed or you lose balance.',
   'Use a wall for support or do a small heel curl without holding the foot.',
@@ -55,11 +55,11 @@ addMove('standing-hip-flexor','Standing hip flexor stretch',still,I,[Q,G],1,1,30
   'Use a shorter split and work on the pelvic tuck without shifting.',
   {aliases:['Split stance hip flexor stretch','Standing psoas stretch']})
 
-addMove('standing-figure-four','Standing figure four',still,[G,O],A,2,2,25,true,26,
+addMove('standing-figure-four','Standing figure four',still,[G,O],A,3,2,25,true,26,
   [figure(.799,8,wing),figure(.656,34,wing)],
-  'Set one ankle on the opposite thigh above the knee. Flex the raised foot and open your arms for balance.',
+  'Stand steadily on the right foot before resting the left ankle on the right thigh above the knee. Flex the raised foot and open your arms for balance.',
   'Sit back as if reaching for a high stool. Hold when the outer hip of the crossed leg feels a mild stretch.',
-  'Let the lifted knee find its own height. Uncross immediately if there is knee torque or a balance wobble.',
+  'Never press on the lifted knee. If the knee twists or you wobble, rise a little and put the left foot back down.',
   'Sit in a stable chair before crossing the leg.',
   {aliases:['Standing pigeon','Standing figure 4','Standing piriformis stretch']})
 
@@ -74,7 +74,7 @@ addMove('standing-calf','Standing calf stretch',still,C,F,1,1,25,true,72,
 addMove('standing-adductor-lunge','Standing adductor lunge',still,A,[G,H],1,1,25,true,8,
   frames([0,1],t=>sideShift(t)),
   'Take a wide stance with the feet slightly turned out. Bring your hands together in front of your chest.',
-  'Bend the support knee and sit toward that heel. Keep the opposite leg long to stretch its inner thigh.',
+  'Bend the right knee and sit toward that heel. Keep the left leg long to stretch its inner thigh.',
   'Track the bending knee over the middle toes. Avoid sinking into a sharp groin pull.',
   'Narrow your stance and move only a few inches sideways.',
   {aliases:['Side lunge stretch','Lateral lunge stretch','Standing groin stretch']})
@@ -108,7 +108,7 @@ addMove('diagonal-knee-hug','Cross-body knee hug',still,[G,O],B,2,3,20,true,12,
   'Stand on one leg with the other knee lifted. Support the upper shin with both hands.',
   'Move the whole thigh gently toward the opposite shoulder. Stop at a light pull across the back pocket.',
   'Keep the pelvis facing ahead. Do not swivel the lower leg or push into a blocked hip.',
-  'Perform the diagonal movement lying on your back.',
+  'Sit on a firm chair and guide the thigh just a little across your body.',
   {aliases:['Knee to opposite shoulder']})
 
 addMove('wide-hinge','Wide-leg forward hinge',still,[A,H],G,1,2,30,false,27,
@@ -131,7 +131,7 @@ addMove('ragdoll','Soft-knee ragdoll',still,[H,B],G,1,2,25,false,67,
   frames([42,73],t=>both(plant(.801,.11),t,reach(m=>[-.11*m.sign,.55*cos(t)-.36,.55*sin(t)+.055],m=>[m.sign,-.4,.28]),{neck:[0,-.44,1]})),
   'Stand hip-width apart with a gentle bend in both knees. Hinge forward and take the opposite forearms loosely.',
   'Let your head and arms hang comfortably while your hips drift back. Leave a gap between your hands and the floor.',
-  'Avoid hanging off the backs of the knees. Come up slowly if your head feels light.',
+  'Keep the knees soft and come up slowly. If you feel dizzy, stop and sit down safely.',
   'Keep your hands on your thighs for a shallower supported hinge.',
   {aliases:['Rag doll','Standing forward fold']})
 
@@ -145,7 +145,7 @@ addMove('outer-hip-lean','Cross-step outer hip stretch',still,O,[G,X],2,2,25,tru
 
 addMove('sumo-hold','Horse stance groin stretch',still,A,[G,O],2,3,25,false,2,
   [seat(.725,48,.36,brace,18),seat(.55,48,.36,brace,22)],
-  'Stand wide with feet turned out as far as your hips comfortably allow. Rest your palms on your thighs.',
+  'Stand wide with a small, natural turnout from the hips. Rest your palms lightly on your thighs.',
   'Lower the pelvis between the heels and let the knees track apart. Settle into a light inner-thigh stretch.',
   'Avoid pushing the knees wider with your hands. Stop before the arches collapse.',
   'Turn the toes out less and stay higher in the stance.',
@@ -211,8 +211,8 @@ addMove('pelvic-rock','Standing pelvic tilts',mobile,[I,G],B,1,3,30,false,83,
   {breathe:'Exhale gently through the tuck. Inhale as you release toward neutral.',aliases:['Anterior posterior pelvic tilt']})
 
 addMove('hip-airplane','Hip airplane',mobile,[G,O],H,3,4,25,true,21,
-  frames([0,13,-13],q=>pose(leg(20,30),leg(-29,4,0,-29,-q),{...bend(44,0,q),pelvis:[cos(q),sin(q),0]},open)),
-  'Balance on the working leg with a soft knee. Hinge forward and reach your other leg behind as your arms open.',
+  frames([0,13,-13],q=>pose(leg(20,30),leg(-34,4,0,-29,-q),{...bend(44,0,q),pelvis:[cos(q),sin(q),0]},open)),
+  'Balance on the left leg with a soft knee. Hinge forward and reach the right leg behind as your arms open.',
   'Turn the free side of the pelvis slightly toward the ground, then away. Let your chest follow the pelvis as one unit.',
   'Keep the planted knee over the foot. Touch the free foot down if you feel unstable.',
   'Keep the rear toes grounded as a kickstand.',
@@ -235,8 +235,10 @@ addMove('lateral-swing','Lateral leg swings',flow,[A,O],G,2,2,25,true,12,
   {aliases:['Side to side leg swings','Frontal plane leg swing']})
 
 addMove('toe-clock','Clock taps',mobile,[G,O],C,2,4,30,true,35,
-  [pose(plant(.823,.297,0,0,-16),leg(13,22),0,hips),pose(plant(.823,0,.297,0,-16),leg(13,22),4,hips),
-    pose(plant(.823,-.213,.191,0,-16),leg(13,22),7,hips),pose(plant(.823,-.297,0,0,-16),leg(13,22),12,hips)],
+  frames([0,45,90,112,135,157,180],a=>{
+    const tap=a===0||a===90||a===135||a===180
+    return pose(plant(tap?.832:.792,.297*cos(a),.297*sin(a),0,-16),leg(13,22),a/15,hips)
+  }),
   'Balance over a soft supporting knee. Imagine a small clock dial under the free foot.',
   'Tap the free toes ahead, out to the side, diagonally back and then directly behind. Return the same way.',
   'Keep most of your weight on the standing heel and forefoot. Avoid twisting the standing knee.',
@@ -252,7 +254,7 @@ addMove('march-knee-extension','March to knee extension',mobile,[H,I],Q,2,4,25,t
   {aliases:['Dynamic high kick','Standing active hamstring stretch']})
 
 addMove('heel-curl','Standing heel curls',flow,Q,H,1,1,25,true,74,
-  frames([16,62,108],k=>pose(leg(0,k,0,-k),stand,0,bentArm)),
+  frames([14,34,62,108],k=>pose(leg(0,k,0,-k+Math.min(k,17)),stand,0,bentArm)),
   'Stand with the knees side by side and the elbows bent as if marching.',
   'Fold one knee to let the heel travel toward your seat, then guide it down. Repeat at a steady tempo.',
   'Avoid flicking the foot up or letting the knee swing behind the other.',
@@ -291,7 +293,7 @@ addMove('toe-lifts','Standing toe lifts',mobile,[C,S],F,1,2,25,false,62,
   {aliases:['Toe raises','Tibialis raises']})
 
 addMove('standing-ankle-circles','Standing ankle circles',mobile,[F,C],S,2,2,25,true,54,
-  frames([0,72,144,216,288,360],a=>pose([arc(31),arc(-30),toes(sin(a)*19,-32+cos(a)*22)],stand,0,open)),
+  frames([0,72,144,216,288,360],a=>pose([arc(33),arc(-33),toes(sin(a)*19,-32+cos(a)*22)],stand,0,open)),
   'Lift one foot just clear of the ground, bending the knee slightly as you balance on the other leg.',
   'Draw a slow circle with your big toe while the shin stays still. Reverse direction after each loop.',
   'Stay within a quiet range that feels smooth. Avoid turning the whole knee to draw a bigger circle.',
@@ -299,7 +301,8 @@ addMove('standing-ankle-circles','Standing ankle circles',mobile,[F,C],S,2,2,25,
   {aliases:['Ankle CARs','Ankle rotations']})
 
 addMove('foot-rockers','Heel-to-toe rocks',mobile,[C,F],S,1,1,30,false,74,
-  [both(plant(.873,.05,0,0,13),5,hips),tall,both(leg(4,8,0,-28),0,hips)],
+  [both(plant(.873,.05,0,0,13),5,hips,{offset:[0,0,-.05]}),tall,
+    both(leg(4,8,0,-28),0,hips,{offset:[0,0,.02]})],
   'Stand tall with feet hip-width apart. Find even pressure through both sides of each forefoot.',
   'Rock forward to lift the heels slightly, settle onto flat feet, then lift the toes. Repeat smoothly.',
   'Keep the knees soft and the movement small. Avoid rolling onto the outside edges of the feet.',
@@ -315,16 +318,17 @@ addMove('kickstand','Kickstand hip hinge',flow,[H,G],I,1,3,25,true,53,
   {aliases:['B stance hinge','Staggered good morning']})
 
 addMove('hinge-balance','Single-leg hinge reach',flow,[H,G],O,3,3,25,true,57,
-  frames([8,25,47],t=>pose(leg(12,21),leg(-t,5,0,-t-8),t,reach(m=>[m.sign*.24,.08,1.2]))),
-  'Stand on the working leg with its knee unlocked. Float your other foot just behind you.',
+  frames([8,25,47],t=>pose(leg(12,21),leg(-t-4,26-.45*t,0,-t-8),t,reach(m=>[m.sign*.24,.08,1.2]))),
+  'Stand on the left leg with its knee unlocked. Float your right foot a little behind you.',
   'Hinge from the standing hip as your arms reach ahead and the free leg reaches back. Return in one piece.',
   'Keep both hip bones facing the floor during the hinge. Touch the free foot down if you wobble.',
   'Keep the free toes on the ground like a kickstand.',
   {aliases:['Single leg good morning','Warrior 3 prep','Single-leg balance reach']})
 
 addMove('calf-step-back','Step-back heel presses',flow,C,[I,F],1,3,25,true,76,
-  [pose(leg(5,36,0,-15),stand,0,bentArm),pose(plant(.781,-.32,0,0,-25),plant(.85,.16),8,bentArm),
-   pose(plant(.828,-.32),plant(.828,.16),13,bentArm)],
+  [pose(stand,stand,0,bentArm),pose(leg(5,40,0,-13),stand,0,bentArm),
+   pose(plant(.781,-.32,0,0,-25),plant(.85,.16),8,bentArm,{offset:[0,0,-.16]}),
+   pose(plant(.828,-.32),plant(.828,.16),13,bentArm,{offset:[0,0,-.16]})],
   'Stand tall and soften your knees. Leave room behind you for a short step.',
   'Step one foot back onto the ball of the foot and lower the heel until the calf lengthens. Step in and repeat.',
   'Land softly. Avoid dropping the heel fast or bouncing at the bottom.',
@@ -334,7 +338,7 @@ addMove('calf-step-back','Step-back heel presses',flow,C,[I,F],1,3,25,true,76,
 addMove('lunge-rollback','Lunge to heel dig',flow,[H,I],C,2,3,30,true,68,
   frames([0,.5,1],q=>{
     const f=.23+.183*q,h=.714+.06*q
-    return pose(plant(h,f,0,0,29*q),plant(h-.046,-.66+f,0,0,-25),5+34*q,hips,{offset:[0,0,.23-f]})
+    return pose(plant(h,f,0,0,29*q),plant(h-.069,-.66+f,0,0,-25),5+34*q,hips,{offset:[0,0,.23-f]})
   }),
   'Place one foot a stride in front. Bend both knees slightly and keep the back heel lifted.',
   'Shift your hips back, letting the front leg lengthen and the toes rise. Hinge toward the front thigh, then return to the lunge.',
@@ -343,7 +347,7 @@ addMove('lunge-rollback','Lunge to heel dig',flow,[H,I],C,2,3,30,true,68,
   {aliases:['Dynamic runners lunge','Standing lunge hamstring flow']})
 
 addMove('curtsy-mobility','Curtsy hip glide',mobile,[G,O],A,2,4,25,true,19,
-  frames([0,1],q=>pose(plant(.851-.101*q,.023,.04*q,1),plant(.808-.101*q,-.229-.058*q,.206+.05*q,-4,-27),bend(8+16*q,-12*q),prayer,{offset:[-.04*q,0,.048*q]})),
+  frames([0,.5,1],q=>pose(plant(.851-.101*q,.023-.048*q,.04*q,1),plant(.777-.101*q,-.229-.048*q,.206+.04*q,-4,-27),bend(8+16*q,-12*q),prayer,{offset:[-.04*q,0,.048*q]})),
   'Set the working foot flat. Place the other toes behind it, crossing the midline just a little.',
   'Keep the front knee aligned over its toes. Sit back a few inches until the outside of the front hip feels a gentle pull.',
   'Keep the crossover small. Stop if the front knee turns in or the ankle feels unstable.',
@@ -353,7 +357,7 @@ addMove('curtsy-mobility','Curtsy hip glide',mobile,[G,O],A,2,4,25,true,19,
 addMove('one-leg-cradle','Standing hip cradle',still,[G,O],A,3,3,20,true,22,
   frames([0,1],q=>pose([[.66,.08+.27*q,.73],[-.78,-.52+.2*q,.1],[0,.1,1]],stand,0,
    [reach(m=>add(m.knee,[0,-.047,.042])),reach(m=>add(m.otherAnkle,[0,-.028,.04]))])),
-  'Balance on a softly bent knee. Turn the other thigh outward and support the outside of the knee and lower shin.',
+  'Balance on the soft right leg. Let the left hip turn out and cradle the shin with both hands, one below the knee and one near the ankle.',
   'Guide the whole shin gently upward as a unit. Keep your spine tall and hold at a mild outer-hip pull.',
   'Avoid pulling the ankle higher than the knee or forcing the shin level. Stop at any knee strain.',
   'Set the ankle across the opposite thigh while seated instead.',
@@ -364,7 +368,7 @@ addMove('cossack-prep','Cossack squat preparation',mobile,[A,H],G,3,4,25,true,23
     const x=.44+.191*q,h=Math.sqrt(.883**2-x*x)
     return pose(plant(h,.028,x,36,34*q),plant(h,.11,x-.88,-39),bend(21+10*q,0,-8*q),forward,{offset:[.44-x,0,0]})
   }),
-  'Step into a wide stance with toes angled out and arms forward. Shift toward your supporting heel.',
+  'Step into a wide stance with toes angled out and arms forward. Shift toward your right heel to lengthen the left leg.',
   'As the other leg lengthens, gently turn that whole thigh outward and let its toes lift. Return to center slowly.',
   'Stay well above your deepest squat. Avoid twisting the knee against a planted foot.',
   'Keep both feet flat and reduce the sideways shift.',
@@ -388,8 +392,8 @@ addMove('hurdle-step','Low hurdle step-over',mobile,[I,G],A,2,4,30,true,38,
   {aliases:['Hurdle mobility','Lateral step over']})
 
 addMove('hip-hike','Standing hip hikes',mobile,[O,G],X,2,4,25,true,2,
-  frames([-6,0,8],u=>pose(leg(3,6),leg(8,41,0,-36),{...bend(),pelvis:[cos(u),sin(u),0]},hips)),
-  'Stand on the working leg with your hands on the hip creases. Bend the opposite knee to clear that foot.',
+  frames([-6,0,8],u=>pose(leg(3,6),leg(8,50,0,-12),{...bend(),pelvis:[cos(u),sin(u),0]},hips)),
+  'Stand on the left foot with your hands on your hips. Bend the right knee so that foot clears the floor.',
   'Keep the standing knee quiet. Allow the free hip to drop slightly and bring it back level using the side of your standing hip.',
   'Keep your shoulders level. Avoid hiking through the waist or letting the standing knee roll inward.',
   'Rest the free toes lightly down between movements.',

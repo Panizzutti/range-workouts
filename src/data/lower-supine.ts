@@ -5,6 +5,8 @@ import type {Arms,Leg} from './lower-rig'
 
 export const supine:Exercise[]=[]
 const mat=catalog(supine,'supine',lying)
+// A lengthened leg can rest along the back of the lower leg as well as the heel.
+const longMat=catalog(supine,'supine',[...lying,'shins'])
 // Build directions with the hip as origin in the standing frame, then rotate onto the back.
 // A heel on the floor is a tiny negative Z offset in this frame.
 const bent=(d=.462,turn=0,x=0):Leg=>target([x,-d,-.024],[sin(turn),0,cos(turn)],toes(0,-90))
@@ -51,9 +53,9 @@ mat('opposite-shoulder','Reclining cross-body glute stretch',still,[G,O],B,1,2,2
   'Draw the thigh straight toward the chest and leave out the diagonal.',
   {aliases:['Supine knee to opposite shoulder','Diagonal piriformis stretch']})
 
-mat('lying-hip-flexor','Reclined hip flexor stretch',still,I,[Q,G],1,2,25,true,73,
+longMat('lying-hip-flexor','Reclined hip flexor stretch',still,I,[Q,G],1,2,25,true,73,
   frames([0,1],t=>sup(leg(24-21*t,51-42*t,0,-8),fold(108),reach(m=>add(m.sign===-1?m.knee:m.otherKnee,[.071*m.sign,-.033,-.055])))),
-  'Lie on your back with knees bent and draw one thigh in loosely. The other leg will slide away from you.',
+  'Lie on your back with knees bent. Cradle the right thigh loosely and leave the left heel down, ready to slide.',
   'Keep the pelvis quiet as the stretching heel glides forward. Pause when the front of the lengthening hip feels gently open.',
   'Do not force the long knee flat or arch the waist. Leave the opposite hip comfortable.',
   'Keep the sliding knee a little bent at the end of the reach.',
@@ -88,7 +90,7 @@ mat('supine-hamstring','Supine hamstring stretch',still,H,[C,G],1,1,30,true,76,
   'Hold the thigh a little farther away and leave the knee more bent.',
   {aliases:['Lying hamstring stretch','Reclined hamstring pull','Supine 90 90 hamstring stretch']})
 
-mat('active-leg-raise','Active straight leg raise',mobile,[H,I],Q,1,2,25,true,62,
+longMat('active-leg-raise','Active straight leg raise',mobile,[H,I],Q,1,2,25,true,62,
   frames([6,34,65],f=>sup(leg(f,7,0,f-12),rest,handDown)),
   'Lie on your back with both legs comfortably long and your hands by your sides. Leave a slight bend in each knee.',
   'Lift one leg from the hip without help from the hands. Stop when the back of the leg tightens, pause briefly and lower slowly.',
@@ -96,7 +98,7 @@ mat('active-leg-raise','Active straight leg raise',mobile,[H,I],Q,1,2,25,true,62
   'Bend the resting knee and keep that foot planted.',
   {aliases:['ASLR','Active straight-leg raise mobility']})
 
-mat('strap-hamstring','Strap hamstring stretch',still,H,[G,C],1,1,30,true,61,
+longMat('strap-hamstring','Strap hamstring stretch',still,H,[G,C],1,1,30,true,61,
   frames([44,68],f=>sup(leg(f,8,0,f-7),rest,webbing)),
   'Loop a strap around the ball of one shoe or foot. Lie back and hold one end in each hand with the other leg long.',
   'Support the leg as it rises, keeping the knee a little soft. Rest at a light pull behind the thigh, with the ankle relaxed.',
@@ -104,19 +106,19 @@ mat('strap-hamstring','Strap hamstring stretch',still,H,[G,C],1,1,30,true,61,
   'Plant the opposite foot and keep the raised knee more bent.',
   {gear:['strap'],support:'foot',aliases:['Reclined hand to big toe stretch','Supta padangusthasana','Lying hamstring strap stretch']})
 
-mat('strap-adductor','Reclined strap inner-thigh stretch',still,[A,H],G,2,3,25,true,23,
+longMat('strap-adductor','Reclined strap inner-thigh stretch',still,[A,H],G,2,3,25,true,23,
   frames([0,24,44],q=>sup(leg(66,8,q,52),rest,[reach([.349+.005*q,.149,.408]),handDown])),
-  'Lie back with one foot supported in a strap. Hold both ends in the same-side hand and lift that leg to a comfortable angle.',
+  'Lie back with a strap around the ball of the left foot. Hold both ends in the left hand and lift the leg to a comfortable angle.',
   'Ease the raised leg out to the side, keeping a little bend at the knee. Feel the inner thigh lengthen while the opposite hip stays down.',
-  'Use the strap to carry some weight. Do not let the leg drop open or pull on the groin.',
+  'Support the leg with the strap so it cannot drop open. Bring it back over the hip and bend the knee before releasing the strap.',
   'Bend the moving knee and keep the arc close to center.',
   {gear:['strap'],support:'foot',aliases:['Supine strap adductor stretch','Reclining side leg stretch']})
 
-mat('strap-outer','Cross-body strap stretch',still,[O,G],H,2,3,25,true,19,
+longMat('strap-outer','Cross-body strap stretch',still,[O,G],H,2,3,25,true,19,
   frames([0,-12,-23],q=>sup(leg(68,11,q,51),rest,[spread,reach([-.294,.165,.438])])),
-  'Lie back with a strap around the ball of one lifted foot. Take both ends with the opposite hand and open the free arm out.',
+  'Lie back with a strap around the ball of the left foot. Raise the leg comfortably. Take both ends in the right hand and open the left arm out.',
   'Guide the leg a little past the center line. Stop as soon as the outside of the lifted hip gently lengthens.',
-  'Keep the lifted-side shoulder on the floor. Avoid a strong pull at the outer knee or aggressive ankle flexion.',
+  'Keep the left shoulder down and the ankle relaxed. Stop for any pull at the outer knee. Guide the leg back to center before lowering.',
   'Bend the working knee more and bring the leg only to center.',
   {gear:['strap'],support:'foot',aliases:['Supine IT band stretch','Lying TFL stretch']})
 
@@ -128,7 +130,7 @@ mat('supine-calf-towel','Reclined towel calf stretch',still,C,[F,H],1,3,25,true,
   'Leave more bend in the working knee and hold the towel loosely.',
   {gear:['towel'],support:'foot'})
 
-mat('supine-heel-slide','Supine heel slides',mobile,[Q,H],G,1,1,25,true,64,
+longMat('supine-heel-slide','Supine heel slides',mobile,[Q,H],G,1,1,25,true,64,
   frames([.39,.613,.862],d=>sup(target([0,-d,-.023],front,toes(0,-89+Math.max(0,d-.47)*174)),base,handDown)),
   'Lie on your back with knees bent. Rest the heels on a surface that allows an easy slide.',
   'Glide one heel away, letting the toes rise as the leg lengthens. Draw the heel toward you again through an easy knee bend.',
@@ -183,7 +185,7 @@ mat('supine-wipers','Supine windshield wipers',mobile,[G,O],B,1,1,35,false,43,
   'Move the feet closer together and keep the knees near vertical.',
   {aliases:['Lying windshield wipers','Lying knee rolls']})
 
-mat('supine-roll-in','Reclined internal hip rotation',still,[O,G],A,2,4,20,true,18,
+longMat('supine-roll-in','Reclined internal hip rotation',still,[O,G],A,2,4,20,true,18,
   frames([0,1],q=>sup(bent(.519,-15-28*q,.226),rest,handDown)),
   'Lie on your back. Keep one leg long and step the working foot comfortably outside the line of that hip.',
   'Allow the bent knee to move a little toward the middle, letting the whole thigh turn inward. Pause at a light outer-hip pull.',
@@ -207,7 +209,7 @@ mat('lying-leg-circles','Single leg circles',mobile,[I,G,O],A,2,3,25,true,30,
   'Bend the raised knee and draw the circle with the thigh instead of the foot.',
   {aliases:['Pilates single leg circle','Supine straight leg circles']})
 
-mat('supine-knee-glide','Reclined hamstring glide',mobile,H,C,1,3,25,true,63,
+longMat('supine-knee-glide','Reclined hamstring glide',mobile,H,C,1,3,25,true,63,
   frames([0,.5,1],q=>sup(leg(86,82-51*q,0,17+11*q),rest,thighHug)),
   'Lie on your back and cup one thigh from behind, with its knee loosely bent above the hip. Leave the other leg long.',
   'Slowly extend the raised knee as you relax the foot into a slight point. Bend the knee and bring the toes back up.',
@@ -219,7 +221,7 @@ mat('air-straddle','Reclined straddle openings',mobile,A,[H,I],2,4,30,false,28,
   frames([7,19,33],q=>sup(leg(78,15,q,52),leg(78,15,-q,52),handDown)),
   'Lie back and raise the legs one at a time toward the ceiling. Keep the knees a little bent and arms resting by the hips.',
   'Let both legs open into a small V. Pause at light tension and bring them back together smoothly using the inner thighs.',
-  'Keep the tailbone grounded. Avoid letting the legs drop out to the sides or arching your lower back.',
+  'Keep the tailbone down and do not let the legs drop open. Bring the thighs together, bend the knees and lower one foot at a time.',
   'Open your thighs with knees bent and feet much closer together.',
   {aliases:['Supine dynamic straddle','Lying adductor openers']})
 
@@ -230,7 +232,7 @@ mat('wall-hamstrings','Legs up the wall',still,[H,C],G,1,2,35,false,71,
   }),
   'Sit sideways beside a clear wall, then lower to your back as you bring your legs up. Leave space between hips and wall.',
   'Slide the heels upward until the knees are softly lengthened. Let the wall carry the legs and stay at a gentle hamstring stretch.',
-  'Keep the pelvis down and avoid forcing the legs vertical. Roll onto your side if you become lightheaded.',
+  'Keep the pelvis down. Stop if lightheaded. To come out, bend the knees and slide your feet down the wall before rolling onto your side.',
   'Move your hips farther from the wall and soften the knees.',
   {gear:['wall'],support:'heel',aliases:['Wall hamstring stretch','Viparita karani']})
 
@@ -241,7 +243,7 @@ mat('wall-straddle','Wall straddle stretch',still,[A,H],G,2,3,30,false,41,
   }),
   'Lie back a little away from a smooth wall with both heels supported up it. Set the knees soft and arms comfortably at the sides.',
   'Ease the heels apart into a shallow V. Hold at gentle tension in the inner thighs with the pelvis resting on the ground.',
-  'Open only as far as you can close without help. Do not force the legs into a split or push with your hands.',
+  'Open only as far as you can close without help. To finish, bring the heels together, bend the knees and slide the feet down before rolling to one side.',
   'Bend the knees further and keep the V narrow.',
   {gear:['wall'],support:'heel',aliases:['Wall adductor stretch','Legs up wall wide stretch']})
 

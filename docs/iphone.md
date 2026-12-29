@@ -5,7 +5,7 @@ This is a manual test plan for a physical device. Record the model, iOS version,
 ## Installation and updates
 
 - Open the public HTTPS address in Safari. Confirm the Range icon, title and full-bleed safe area in portrait and landscape. Use Share → Add to Home Screen, then start the app from its icon while online.
-- Confirm Settings shows Ready offline. Close the app, switch to Airplane Mode and relaunch. Check Today, search, a first and a last library movement, playback, a custom plan, history, settings and Pose Lab. The online coach should remain unavailable.
+- Confirm Settings shows Ready offline. Close the app, switch to Airplane Mode and relaunch. Tap **Settings → Ready offline → Check this device**. Confirm that all saved files pass verification and the temporary storage test succeeds. Test the fallback guide on any device without WebGL 2. Check Today, search, a first and a last library movement, playback, a custom plan, history, settings and Pose Lab. The online coach should remain unavailable.
 - Begin an online download with a clean test installation and interrupt it. Reconnect and use Retry download. Check for an update during a session. The session should continue without reloading. Close every window after finishing and reopen to pick up the update.
 - Examine text at standard and large iOS font sizes. Scroll through a long guide, rotate the phone and open the keyboard in a sheet. The active input and dismissal controls must stay reachable.
 

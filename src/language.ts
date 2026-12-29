@@ -14,6 +14,9 @@ const contacts: Record<string, Contact[]> = {
   palm: ['hands'],
   fingers: ['hands'],
   fingertips: ['hands'],
+  knuckles: ['hands'],
+  wrist: ['hands', 'forearms'],
+  wrists: ['hands', 'forearms'],
   arms: ['hands', 'forearms', 'elbows'],
   arm: ['hands', 'forearms', 'elbows'],
   forearms: ['forearms'],
@@ -71,12 +74,13 @@ const series = (word: string) =>
   determiner + word + '(?: (?:(?:or|and|nor|and or) )?' + determiner + word + ')*'
 const negative =
   '(?:no|never|avoid|avoiding|except|without|exclude|excluding|skip|can t|cannot|don t|do not|must not|don t want to|do not want to|not using|not on|keep|can t have|i hate)'
-const ground = '(?:(?:the|a|any|this|my|gym|dirty|cold|wet) )*(?:floor|ground|carpet|pavement)'
+const ground =
+  '(?:(?:the|a|any|this|my|gym|dirty|cold|wet|yoga|exercise) )*(?:floor|ground|carpet|pavement|mat)'
 const dirt =
   '(?:dirty|filthy|unclean|dusty|gross|wet|cold|sticky|muddy|nasty|unsanitary|disgusting|unhygienic)'
 const floorTerms = [
   '(?:' + dirt + '.{0,14}' + ground + '|' + ground + '.{0,17}' + dirt + ')',
-  '(?:(?:only|just) (?:my |your )?(?:shoes|soles|feet)|(?:shoes|shoe soles|feet) only)(?: (?:can |may |should |to )?(?:touch|touching|on|contact) ' +
+  '(?:(?:only|just) (?:my |your )?(?:shoes|shoe soles|soles|feet)|(?:shoes|shoe soles|feet) only)(?: (?:can |may |should |to )?(?:touch|touching|on|contact) ' +
     ground +
     ')?',
   '(?:(?:no |avoid |without )?(?:floor|ground) (?:contact |touching )?(?:other than|except for|except|apart from|besides|but) (?:my |the )?(?:shoes|feet|shoe soles))',
@@ -87,6 +91,15 @@ const floorTerms = [
     ground +
     '(?! (?:with|on|using|by|for|from))',
   '(?:stay|keep me) off ' + ground,
+  negative +
+    ' (?:(?:any |ever )?(?:get|getting|go|going|lie|lying|sit|sitting|lay|laying|come|coming|kneel|kneeling) (?:down )?(?:on|to|onto|on to|near|against) )' +
+    ground,
+  '(?:avoid|avoiding|no|without) (?:having to )?(?:get|go|getting|going) down(?: (?:on|to|onto) ' +
+    ground +
+    ')?',
+  '(?:stand|stay) off ' + ground,
+  '(?:no|without|avoid|avoiding) (?:any )?(?:movement|moves?|exercises?|work|poses?|stretches?) (?:that (?:require|need) )?(?:(?:touching|on|contact with|lying on|sitting on) )?' +
+    ground,
 ]
 function parseContact(s: string, prev: Contact[]) {
   const list = [...prev]
@@ -105,7 +118,16 @@ function parseContact(s: string, prev: Contact[]) {
       .trim()
   }
   for (const phrase of floorTerms) replace(phrase, removeFloor)
+  if (noFloor.every((c) => list.includes(c)))
+    replace(
+      '(?:apart from|except for|except|other than|besides) (?:the soles of )?(?:my |the )?(?:feet|shoes|shoe soles)',
+      () => ' ',
+    )
   // Handle either word order, including “avoid touching the floor with my hands or knees”.
+  replace(
+    negative + ' (?:any )?contact (?:of|between) ' + series(part) + ' (?:with|and|on|against) ' + ground,
+    avoid,
+  )
   replace(
     '(?:' +
       negative +
@@ -141,8 +163,8 @@ function parseContact(s: string, prev: Contact[]) {
   )
   replace(
     negative +
-      ' (?:(?:using|putting|any|the|your|my|a) )*' +
-      series('(?:kneeling|knees?|elbows?|forearms?|hands?|palms?|head|lying|shins?|body)') +
+      ' (?:(?:using|putting|any|the|your|my|a|leaning on|weight on|pressure on|resting on|supporting myself on|loading|bearing weight on|weight bearing on) )*' +
+      series('(?:kneeling|knees?|elbows?|forearms?|hands?|wrists?|palms?|head|lying|shins?|body)') +
       '(?: (?:floor |ground )?contact)?',
     avoid,
   )
@@ -178,10 +200,32 @@ Object.assign(gearAliases, {
   'seated in a chair': 'chair',
 })
 const gearName = '(?:' + Object.keys(gearAliases).sort(byLength).join('|') + ')'
+const loadedGear = new Set<Gear>([
+  'barbell',
+  'rack',
+  'dumbbells',
+  'kettlebell',
+  'cable',
+  'machine',
+  'plates',
+  'landmine',
+  'medicine ball',
+  'trap bar',
+  'EZ bar',
+  'sled',
+])
 const findEquipment = (s: string) =>
   unique(Array.from(s.matchAll(new RegExp('\\b' + gearName + '\\b', 'g')), (m) => gearAliases[m[0]]))
 function parseGear(s: string, next: Options) {
   const excluded: Gear[] = []
+  const noWeights =
+    /\b(?:no|avoid|skip|without|excluding|exclude|don t have|do not have|can t use) (?:any )?(?:added |heavy |free |external )?weights?\b/.test(
+      s,
+    )
+  s = s.replace(
+    /\b(?:no|without|avoid|skip) (?:any )?(?:added |heavy |free |external )?weights? (?:or|and) /g,
+    'no ',
+  )
   const positives = s.replace(
     new RegExp(
       '\\b(?:no|avoid|without|skip|exclude|don t have|do not have|except|can t use|cannot use|don t use|do not use|no access to) (?:using )?' +
@@ -214,7 +258,7 @@ function parseGear(s: string, next: Options) {
   )
     next.gear = []
   if (/(?:no equipment|bodyweight) (?:except|besides|but|other than)/.test(s)) next.gear = gear
-  next.gear = next.gear.filter((g) => !excluded.includes(g))
+  next.gear = next.gear.filter((g) => !excluded.includes(g) && !(noWeights && loadedGear.has(g)))
 }
 export function interpret(
   input: string,
@@ -223,6 +267,9 @@ export function interpret(
   findMuscles: (s: string) => Muscle[],
 ): Options {
   const s = clean(input).slice(0, 2400)
+  const intent = s
+    .replace(/\bgym (?:floor|mat|ball|ground|equipment|shoes)\b/g, '')
+    .replace(/\b(?:no|avoid|without) (?:a |the )?gym\b/g, '')
   const next: Options = structuredClone(o)
   const mins = s.match(
     new RegExp(
@@ -244,7 +291,7 @@ export function interpret(
   else if (/stretch|mobility|flexibility|cool down|warm up|loosen/.test(s)) next.focus = 'stretch'
   else if (
     /\bgym\b|strength|weightlifting|bodybuilding|lift(s|ing)?\b|resistance workout|\b(?:push ups?|squats?|deadlifts?|bench press)\b/.test(
-      s,
+      intent,
     )
   )
     next.focus = 'gym'
@@ -298,7 +345,7 @@ export function interpret(
   else if (focus.length)
     next.muscles = unique([...(/\b(?:add|also|include|more)\b/.test(s) ? o.muscles : []), ...focus])
   else next.muscles = o.muscles.filter((m) => !next.skipMuscles.includes(m))
-  parseGear(s, next)
+  parseGear(s.replace(/\bgym (floor|ground|mat|shoes)\b/g, '$1'), next)
   if (
     next.position === 'seated' &&
     /\b(chair|desk)\b/.test(s) &&

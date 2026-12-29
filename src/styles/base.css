@@ -878,6 +878,37 @@ small {
 .callout small {
   margin-top: 5px;
 }
+.device-check-list {
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.device-check-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.device-check-list svg {
+  color: #ffd48b;
+  flex: none;
+  margin-top: 2px;
+}
+.device-check-list .ok {
+  color: var(--mint);
+}
+.device-check-list strong,
+.device-check-list span {
+  display: block;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.device-check-list span {
+  color: var(--soft);
+  font-size: 0.875rem;
+  margin-top: 2px;
+}
 .tips-list {
   padding-left: 22px;
   margin-bottom: 18px;

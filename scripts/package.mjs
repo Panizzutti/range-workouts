@@ -55,11 +55,13 @@ async function scan(dir) {
 await scan('')
 paths.sort()
 const assets = {}
+const fingerprints = {}
 let size = 0
 async function pack(file) {
   const type = mime[extname(file)]
   if (!type) throw Error('Missing media type for ' + file)
   const buf = await readFile(output + file)
+  fingerprints[file] = sha(buf)
   const gz = gzipSync(buf, { level: 9 })
   const gzip = gz.length + 128 < buf.length
   size += buf.length
@@ -75,7 +77,12 @@ const sw = await readFile('worker/service-worker.js', 'utf8')
 const rev = sha(JSON.stringify(paths.map((p) => [p, assets[p].etag])) + sw).slice(0, 16)
 await writeFile(
   output + '/sw.js',
-  'const VERSION="' + rev + '",PRECACHE=' + JSON.stringify(paths) + ';\n' + sw,
+  'const VERSION="' +
+    rev +
+    '",DIGESTS=' +
+    JSON.stringify(fingerprints) +
+    ',PRECACHE=Object.keys(DIGESTS);\n' +
+    sw,
 )
 await pack('/sw.js')
 await mkdir('dist/server', { recursive: true })

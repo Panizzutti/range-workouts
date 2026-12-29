@@ -15,6 +15,7 @@
     {"src":"/icon-maskable.png","type":"image/png","sizes":"512x512","purpose":"maskable"}
   ],
   "shortcuts": [
+    {"name":"Rare standing flow","url":"/#routine=rare"},
     {"name":"Find an exercise","url":"/#explore"},
     {"name":"Build a workout","url":"/#coach"},
     {"name":"My progress","url":"/#progress"}

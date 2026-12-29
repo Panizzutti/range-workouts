@@ -62,7 +62,7 @@ free('heel-walk','Heel walking in place',flow,[S,F],C,2,3,20,false,58,
 const ankleMeet:Leg=target([-.105,-.206,.38],[.84,.62,.44],[-.37,.11,.93])
 free('inside-tap','Inside ankle taps',flow,[A,O,I],G,2,3,25,true,8,
   [pose(stand,stand,0,bentArm),pose(leg(39,66,34,-23),stand,8,[open,bentArm]),
-   pose(ankleMeet,plant(.862,.041),bend(27,8),[open,reach(m=>add(m.otherAnkle,[-.041,.053,.015]))])],
+   pose(ankleMeet,plant(.862,.041),bend(27,8),[open,reach(m=>add(m.otherAnkle,[-.041,.053,.015]))],{offset:[0,0,-.041]})],
   'Stand tall with your arms loose. Transfer your weight to one foot and allow the other knee to turn outward from the hip.',
   'Lift the inside of that ankle toward your opposite palm. Meet it wherever the hand can reach easily, then lower the shoe with control.',
   'A tap is optional. Avoid pulling on the leg, rounding down to meet the foot or twisting the standing knee.',
@@ -71,7 +71,7 @@ free('inside-tap','Inside ankle taps',flow,[A,O,I],G,2,3,25,true,8,
 
 free('curl-to-dig','Heel curl to hamstring dig',flow,[Q,H],C,2,4,30,true,69,
   [pose(leg(3,68,0,-65),plant(.863,.04),2,hips),
-   pose(leg(18,34,0,-12),plant(.861,.04),6,hips),
+   pose(leg(18,42,0,-8),plant(.861,.04),6,hips),
    pose(leg(29,21,0,23),plant(.843,.043),9,hips),
    pose(plant(.796,.382,0,0,29),plant(.796,.084),30,[hips,brace],{offset:[0,0,-.044]})],
   'Stand with hands at your hips and knees soft. Shift onto one foot and gently fold the other heel behind you.',
@@ -82,7 +82,7 @@ free('curl-to-dig','Heel curl to hamstring dig',flow,[Q,H],C,2,4,30,true,69,
 
 free('knee-to-stride','Knee hug to split stance',flow,[G,I],Q,2,3,30,true,61,
   [pose(leg(96,116,0,-23),stand,1,hug),pose(leg(45,76,0,-24),stand,3,bentArm),
-   pose(leg(12,48,0,-32),plant(.867,.046),4,hips,{offset:[0,0,-.046]}),
+   pose(leg(12,52,0,-24),plant(.867,.046),4,hips,{offset:[0,0,-.046]}),
    pose(plant(.75,-.409,0,0,-24),plant(.816,.183),4,hips,{offset:[0,0,-.183]})],
   'Balance on a soft leg. Bring the other thigh toward you, guiding it gently with both hands below the knee.',
   'Release your hands. Place the raised foot a short step behind you and gently tuck the pelvis. Feel the front of that hip lengthen before stepping in.',
@@ -119,7 +119,7 @@ sit('chair-assisted-knee','Seated assisted knee extension',mobile,[Q,H],I,1,4,25
 sit('heel-rotation','Seated hamstring heel rolls',mobile,[H,O],C,1,4,25,true,42,
   frames([-12,0,17],q=>chair(target([.04,-.44,.751],[sin(q),1,.41],[sin(q),cos(q),.42]),
     chairLeg,15,brace)),
-  'Set one heel a comfortable distance ahead of a firm chair, toes lifted and knee slightly soft. Tilt forward just enough to feel the back of the thigh.',
+  'Sit securely on a firm chair. Set the left heel on the floor ahead of you with toes up and knee soft. Tilt forward until the back of the thigh gently lengthens.',
   'Turn the entire long leg a few degrees in and out from the hip. Let the heel act as a gentle pivot while the toes and kneecap turn together.',
   'Keep the heel light. If the shoe catches, lift it slightly before changing angle. Avoid twisting at the ankle or knee.',
   'Stay upright with more knee bend and move through a smaller arc.',
@@ -200,9 +200,9 @@ const benchHug=(q:number)=>{
 const benchSupine=catalog(mobility,'supine',foot,['bench'])
 benchSupine('thomas','Bench hip flexor stretch',still,[I,Q],G,2,4,25,true,71,
   frames([6,0,-5],benchHug),
-  'Use a wide, stable padded bench long enough for your head. Sit near its end with hips fully supported. Hold one thigh and recline slowly, leaving the other leg free.',
+  'Use a wide, fixed, flat bench long enough to support your head. Sit near the end with both hips fully supported. Cradle the right thigh and recline slowly, leaving the left leg free.',
   'Cradle the raised thigh with both hands. Let the free thigh settle toward the bench line while its lower leg hangs. Keep your back relaxed against the pad.',
-  'Skip this if getting on or off feels unsteady. Leave room for the foot to hang. Never push the free knee down or let the hips slide off.',
+  'Skip this if getting on or off is unsteady. Never press the knee down. To finish, bring both legs back up and use your arms to sit up before lowering your feet.',
   'Use a standing split stance with a small pelvic tuck instead.',
   {support:'supine',aliases:['Modified Thomas stretch','Thomas position stretch']})
 
@@ -213,9 +213,9 @@ free('bench-quad','Supported rear-foot quad stretch',still,[Q,I],G,2,4,20,true,7
     return pose(rear,plant(h,.068-z),4,
       reach(m=>[m.sign*.187,.391,.563-z],m=>[.5*m.sign,-1,-.28],up,.284),{offset:[0,0,z]})
   }),
-  'Place a sturdy low bench behind you within easy reach of a wall. Hold the wall with both hands and rest the top of one shoe on the padded bench.',
+  'Set a fixed low bench behind you within reach of a wall. Brace both palms on the wall before resting the top of your left shoe on the padded bench.',
   'Bring the thighs close to parallel. Gently tuck the pelvis and soften the front knee until the back thigh stretches along its front.',
-  'Keep the rear knee free of pressure. Skip this if you have to hop into place or if the top of the foot feels compressed.',
+  'Skip this if you need to hop or if the foot or knee feels compressed. Keep both palms on the wall until both feet are back on the floor.',
   'Leave the rear toes on the floor and use a shorter stance.',
   {gear:['bench','wall'],support:'foot',aliases:['Back foot elevated standing stretch','Standing bench hip flexor stretch']})
 
@@ -259,9 +259,9 @@ const sideStretch=catalog(mobility,'side-lying',sideways,['strap'])
 sideStretch('pretzel-quad','Supported pretzel quad stretch',still,[Q,I],G,2,5,20,true,-16,
   frames([0,1],p=>orient(pose(leg(3-6*p,102+15*p,0,-112),frontBent,bend(0,0,-6),[
     armPillow,reach([-.245,.023,-.219],[0,-1,-.57])],{neck:[.314,1,.01],gaze:front}),0,-90)),
-  'Loop a strap around the lower ankle while lying on your side. Support your head with your lower arm and rest the upper knee on the ground in front of you.',
-  'Hold both strap ends behind you with the upper hand. Bend the lower knee gently and let the lower thigh lengthen toward the foot of the mat.',
-  'Leave the top knee supported throughout. Release the strap immediately for pressure in the kneecap or pulling in the lower back.',
+  'Fit a loose strap around the left ankle while sitting on the floor. Lie on your left side with your head supported by your left arm. Rest the right knee on the ground in front.',
+  'Hold both strap ends in the right hand behind the hip. Bend the lower left knee gently and let that thigh lengthen away from your waist.',
+  'Keep the top knee supported. Release the strap for pressure in the kneecap or low back. Let the lower foot settle before turning or sitting up.',
   'Leave the strap off and move through a small active bend of the lower knee.',
   {aliases:['Side lying bottom leg quad stretch','Modified Brettzel with strap']})
 
@@ -282,7 +282,7 @@ lowPigeon('half-pigeon','Supported half pigeon',still,[G,O],I,3,2,20,true,28,
     reach(m=>[m.sign*.354,-.264,.526],m=>[m.sign,-.18,-.56],front,.27),{neck:[0,.416,1]}))),
   'From all fours, bring one knee behind the same-side wrist and angle the front shin inward. Keep the heel close to your body and the rear knee padded.',
   'Walk your hands forward slightly and lengthen the back leg behind you. Keep weight in the palms as you ease the chest over the bent thigh.',
-  'Keep the front foot relaxed and the pelvis supported. Do not square the shin to the front of the mat. Leave the pose for any knee or hip pain.',
+  'Avoid forcing the shin square. Stop for knee or hip pain. Press into your palms and draw the rear knee forward before releasing the front leg.',
   'Use a reclining figure four with both hips supported instead.',
   {aliases:['Pigeon prep','One-legged pigeon preparation','Pigeon pose']})
 
@@ -293,4 +293,4 @@ lyingDown('heel-fan','Supine heel fan',mobile,[A,O],G,1,3,25,true,29,
   'Slide the long heel out to the side in a shallow arc. Keep the kneecap facing up as the heel glides back toward center.',
   'Keep the pelvis still. Avoid forcing a heel across a sticky floor or stretching into groin pain.',
   'Bend the moving knee slightly and shorten the arc.',
-  {aliases:['Supine hip abduction slide','Lying side heel slide']})
+  {contacts:[...lying,'shins'],aliases:['Supine hip abduction slide','Lying side heel slide']})

@@ -8,6 +8,9 @@ const chair=catalog(supported,'standing',foot,['chair'])
 const step=catalog(supported,'standing',foot,['step'])
 const more=catalog(supported,'standing',foot)
 const backrest={support:'chair-back'} as const
+// A light palm at the right-side wall. Cancel the change in hip height so
+// the hand stays planted while a heel or the opposite hip rises and falls.
+const sideWall=(rise=0)=>reach([-.666,.454+rise,.171],[-.084,-1,.225],up,.27)
 const top={support:'foot'} as const
 const palms=(z=.55,h=.455)=>reach(m=>[m.sign*.23,h,z],m=>[m.sign*.59,-1,0],up,.27)
 const grip=(z=.343,h=.068)=>reach(m=>[m.sign*.183,h,z],m=>[m.sign*.64,-.7,-.6],[0,-1,.45],.29)
@@ -181,7 +184,7 @@ chair('supported-hip-circles','Supported straight-leg circles',mobile,[O,I],G,2,
 
 chair('chair-heel','Heel-on-chair hamstring stretch',still,H,[C,G],2,2,25,true,67,
   frames([2,22],t=>pose(heelStand,stand,t,hips)),
-  'Set one heel on the front edge of a low, stable chair. Face your hips toward the raised leg and soften both knees.',
+  'Rest the left heel well inside the edge of a low, firm chair that cannot shift. Face the raised leg and soften both knees.',
   'Push the hips back as you tip forward a little. Pause as soon as the raised hamstring feels gently taut.',
   'Use a low seat and a secure stance. Stop if your back rounds or the toes start tingling.',
   'Put the heel on a lower step or keep it on the ground.',
@@ -192,9 +195,9 @@ chair('high-lunge','Foot-elevated hip flexor stretch',still,I,[G,Q],2,3,25,true,
     const z=.217+.148*t, h=Math.sqrt(.881**2-z*z)+.011
     return pose(plant(h-.013,-z,0,0,-6),plant(h-.433,.738-z),6,[hips,brace],{offset:[0,0,z-.217]})
   }),
-  'Stand facing a low, stable chair. Place the foot opposite the stretching hip on the seat, keeping the rear foot grounded.',
+  'Face a low, firm chair secured against slipping or tipping. Keep your left foot on the floor and rest the whole right foot on the seat.',
   'Squeeze the back glute and shift the pelvis toward the raised foot. Hold at the first mild pull in front of the back hip.',
-  'Keep the chair secure and the back long. Step down if the raised hip pinches.',
+  'Keep most weight on the floor. Never step up onto the chair. Ease back over the left foot before lowering the right foot.',
   'Use a low step in place of the chair.',
   {support:'foot',aliases:['Chair lunge','Standing elevated hip flexor stretch']})
 
@@ -211,9 +214,9 @@ chair('chair-abduction','Elevated inner-thigh stretch',still,A,[H,G],2,4,25,true
 
 chair('chair-pigeon','Standing pigeon on a chair',still,[G,O],A,2,4,25,true,61,
   frames([0,1],t=>pose([[.34,-.77,.54],[-.883,.013,.37],[-.08,.43,1]],plant(.823,.065),14+20*t,hips)),
-  'Use a low, broad, stable chair. Rest the outside of one bent leg across the seat with the lower leg on a comfortable diagonal.',
+  'Use a low, wide seat that cannot slide or tip. Stand on the right foot. Rest the left shin diagonally across the seat only if the ankle and knee both fit comfortably.',
   'Keep the ankle gently flexed. Lengthen the chest forward over the thigh and soften the raised hip.',
-  'The whole bent leg should feel supported. Come out if the knee twists or either foot starts to slip.',
+  'Keep weight over the standing foot. Stop if the knee twists or the shin slips. Stand tall and support the shin as you lift it off.',
   'Try a seated figure four with the ankle supported by the other thigh.',
   {support:'knee',aliases:['Chair pigeon stretch']})
 
@@ -234,20 +237,20 @@ chair('chair-leg-extension','Supported leg-extension sweep',flow,[H,G],I,2,4,25,
   backrest)
 
 step('step-calf','Step calf stretch',still,C,F,2,2,20,true,73,
-  frames([0,1],t=>pose(plant(.878,-.071,0,0,12*t),plant(.878-.036*t,.11),5,hips,{lift:.12-.036*t})),
-  'Use a low, stable step beside a rail. Keep the support foot fully on the step and the other forefoot on its edge.',
-  'Keep your weight mainly on the full foot. Ease the working heel just below the edge until the upper calf lengthens.',
+  frames([0,1],t=>pose(plant(.878,-.071,0,0,12*t),plant(.878-.036*t,.11),5,[hips,sideWall(.036*t)],{lift:.12-.036*t})),
+  'Stand on a low nonslip step with your right palm against a wall. Keep your right foot fully supported and the ball of the left foot securely on the step, heel free.',
+  'Keep your weight over the right foot. Ease the left heel just below level to stretch the calf. Return both feet fully onto the step before stepping down.',
   'Avoid dropping your weight or bouncing. Skip the step if your Achilles tendon is painful.',
   'Place both feet on the floor and try a split-stance calf stretch.',
-  {support:'toes',aliases:['Calf stretch on step','Heel drop stretch']})
+  {gear:['step','wall'],support:'toes',aliases:['Calf stretch on step','Heel drop stretch']})
 
 step('step-soleus','Bent-knee step stretch',still,C,F,2,3,20,true,68,
-  frames([0,1],t=>pose(plant(.819,.012,0,0,10*t),plant(.816-.03*t,.175),12,prayer,{lift:.12-.03*t})),
-  'On a low step near a rail, keep one foot fully supported. Set the other forefoot on the edge and soften both knees.',
-  'Keep the working knee bent and let its heel ease down a small distance. Hold at the first stretch low in the calf.',
+  frames([0,1],t=>pose(plant(.819,.012,0,0,10*t),plant(.816-.03*t,.175),12,[hips,sideWall(.03*t)],{lift:.12-.03*t})),
+  'Stand on a low nonslip step with the right palm against a wall. Keep weight on the fully supported right foot. Set the left forefoot securely on the step with the heel free.',
+  'Bend the left knee slightly and ease the heel just below level. Pause at a gentle low calf stretch. Lift the heel back to level before moving either foot.',
   'Avoid tendon pain, forcing the heel down or letting the knee turn in.',
   'Use a bent-knee calf stretch on flat ground.',
-  {support:'toes',aliases:['Soleus step stretch']})
+  {gear:['step','wall'],support:'toes',aliases:['Soleus step stretch']})
 
 step('step-glide','Step ankle mobilization',mobile,[C,F],G,1,3,25,true,67,
   frames([0,.5,1],t=>{
@@ -273,19 +276,19 @@ step('step-adductor','Low lateral step lunge',mobile,[A,G],C,2,4,25,true,10,
     const x=.308+.192*q,h=Math.sqrt(.883**2-x*x)
     return pose(plant(h,0,x,12),plant(h-.157,.145,x-.657,-41),bend(14+9*q,0,-9*q),prayer,{offset:[.308-x,0,0]})
   }),
-  'Stand alongside a wide low step. Place the foot opposite the stretching leg on top, toes angled slightly outward.',
+  'Stand alongside a wide low step. Set the whole right foot on top, toes angled slightly outward. Keep the left foot on the floor.',
   'Move your pelvis toward the elevated foot as its knee bends. Keep the other leg long and return from a light inner-thigh pull.',
   'Keep the elevated foot fully supported. Avoid tipping the knee inward or leaning sharply to the side.',
   'Place both feet on the floor and use a short lateral lunge.',
   top)
 
 step('step-hip-dip','Pelvic drops on a step',mobile,[O,G],X,2,4,25,true,-23,
-  frames([-8,0,7],q=>pose(leg(4,8),leg(1,6),{...bend(),pelvis:[cos(q),sin(q),0]},[hips,open],{lift:.144-.19*Math.max(0,sin(q))})),
-  'Put the working foot flat on a low, stable step. Keep a rail within reach if available. Let the other leg hang clear of the edge.',
+  frames([-8,0,7],q=>pose(leg(4,8),leg(1,6),{...bend(),pelvis:[cos(q),sin(q),0]},[hips,sideWall(.095*sin(q))],{lift:.144-.19*Math.max(0,sin(q))})),
+  'Use a low, fixed step beside a wall on your right. Rest your right palm on it. Plant the whole left foot on the step and let the right leg hang clear of the side.',
   'Keep the stance knee slightly soft and still. Lower the free side of the pelvis a little, then bring it back level.',
-  'Keep your shoulders level and standing hip over the foot. Avoid twisting inward at the knee.',
-  'Keep the free toes close to the floor and tap down between movements.',
-  top)
+  'Keep your left knee aligned over the foot. Return the hips to level and place the right foot down before letting go of the wall.',
+  'Use a lower step and tap the free toes down between movements.',
+  {...top,gear:['step','wall']})
 
 step('step-wide-flexion','Elevated hip opener',mobile,[G,A],I,2,4,25,true,32,
   frames([0,1],q=>pose(plant(.652-.059*q,.365-.113*q,.266,27),plant(.848-.093*q,-.164-.113*q,0,0,-13*q),bend(12+13*q,20*q),[brace,hips],{offset:[0,0,.113*q]})),
@@ -296,12 +299,12 @@ step('step-wide-flexion','Elevated hip opener',mobile,[G,A],I,2,4,25,true,32,
   top)
 
 more('standing-strap-quad','Standing quad stretch with strap',still,Q,I,2,3,25,true,71,
-  frames([0,1],q=>pose(leg(-7*q,83+32*q,0,-90-19*q),stand,3,[reach([.13,-.033,-.18]),open])),
-  'Slip one shoe through a loose strap loop. Stand tall, holding both ends on that side with the strap clear of your other foot.',
+  frames([0,1],q=>pose(leg(-7*q,83+32*q,0,-90-19*q),stand,3,[reach([.13,-.033,-.18]),sideWall()])),
+  'Rest the right palm on a wall. Slip the left shoe into a loose strap loop, holding both ends in the left hand. Keep the strap clear of your standing foot.',
   'Allow the knee to fold as you take the slack out of the strap. Keep your thighs in line and settle into a gentle stretch.',
-  'Do not haul on the strap. Put the foot down if you lose balance or feel pressure at the knee.',
+  'Never pull the heel in. Release tension for knee pressure or a wobble. Unloop the shoe with both feet down before you move away.',
   'Leave the strap loose and bend the knee only partway.',
-  {gear:['strap'],support:'foot',aliases:['Standing towel quad stretch']})
+  {gear:['strap','wall'],support:'foot',aliases:['Standing towel quad stretch']})
 
 more('dowel-ankle','Dowel ankle target drill',mobile,C,[F,S],1,4,25,true,43,
   frames([0,.5,1],t=>pose(plant(.811-.091*t,.213-.17*t),plant(.739-.091*t,-.268-.17*t,0,0,-30),
@@ -337,13 +340,13 @@ more('band-squat-turnout','Banded squat hip opener',mobile,[O,A],G,2,4,30,false,
   'Skip the band and make the same movement in a higher squat.',
   {gear:['band'],support:'thigh'})
 
-more('arch-ball','Standing foot roll',release,F,C,1,2,30,true,49,
-  frames([0,.5,1],q=>pose(plant(.803,.04+.18*q),plant(.87,.014),5,hips)),
-  'Stand beside a stable support. Place a soft massage ball under one arch on a clean, nonslip surface with most weight on the other foot.',
+more('arch-ball','Standing foot roll',release,F,C,2,2,30,true,49,
+  frames([0,.5,1],q=>pose(plant(.803,.04+.18*q),plant(.87,.014),5,[hips,sideWall()])),
+  'Rest your right palm on a wall and keep your weight over the right foot. On a clean nonslip floor, guide a small soft massage ball under your left arch with your foot.',
   'Roll the sole slowly from just behind the ball of the foot toward the front of the heel and back. Keep the pressure mild.',
-  'Avoid pressure on bones, swollen areas or numb skin. Stop if the ball slides away.',
+  'Skip swollen or numb areas and avoid bone. If the ball escapes, plant both feet. Move the ball clear of your path before stepping away.',
   'Sit in a chair to reduce the load on the ball.',
-  {gear:['ball'],support:'foot',aliases:['Plantar fascia ball roll','Foot massage ball']})
+  {gear:['ball','wall'],support:'foot',aliases:['Plantar fascia ball roll','Foot massage ball']})
 
 more('glute-wall-ball','Glute ball release at wall',release,G,O,1,3,30,true,126,
   frames([0,.5,1],t=>pose(plant(.804-.084*t,.184,.023,6),plant(.804-.084*t,.21,-.073,-8),4,hips)),

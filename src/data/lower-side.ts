@@ -16,7 +16,7 @@ const catchAnkle=reach(m=>add(m.ankle,[.028,.012,-.015]),[.42,-.83,-1])
 
 lateral('side-quad','Side-lying quad stretch',still,Q,I,1,2,25,true,-18,
   frames([0,1],p=>onSide(leg(4-9*p,143+3*p,0,-132,-3),bottom,catchAnkle)),
-  'Lie on your side with the lower knee bent for stability and head supported by your lower arm. Bend your upper knee and cradle that ankle.',
+  'Lie on your right side with your head on your arm and lower knee bent. Bend the left knee and cradle the ankle only if it comes within easy reach.',
   'Keep your waist long. Let the top thigh move into line with the trunk and stop when the front of the thigh stretches.',
   'Avoid pulling hard on the ankle or letting the upper knee drift toward the ceiling. Release for any kneecap discomfort.',
   'Leave the foot free and bend the knee only as far as you can without using your hand.',
@@ -84,9 +84,9 @@ const downRest=(l:Leg,r:Leg=rest,arm=padded)=>{
 
 faceDown('prone-quad','Prone quad stretch with strap',still,Q,I,2,3,25,true,67,
   frames([103,126],q=>downRest(leg(4,q,0,-q+4),rest,reach([.292,.017,-.16],[.73,-1,0]))),
-  'Loop a strap around one ankle before lying face down. Hold both ends beside that hip and rest your forehead on the other forearm.',
+  'Sit on the floor to loop a loose strap around the left ankle. Roll onto your front, holding both ends beside the left hip. Rest your forehead on the right forearm.',
   'Bend the knee gently. Take up just enough slack to feel a stretch along the front of that thigh while the hips stay heavy.',
-  'Keep your mouth and nose clear. Release the strap for pressure through the kneecap or lower back.',
+  'Keep your nose and mouth clear. Release the tension at any knee or back pressure. Unloop the strap before getting up.',
   'Set the strap aside and work with a comfortable active knee bend.',
   {gear:['strap'],aliases:['Face down quadriceps strap stretch']})
 
@@ -136,7 +136,7 @@ roll('roller-calf','Calf cradles on a roller',release,C,[F,S],1,3,35,true,45,
     target([0,-.017,.393]),-32,propHands(.107,-.522))),
   'Sit with one calf resting across a soft, narrow foam roller. Bend the other knee and place both hands behind you. Leave the hips down.',
   'Allow the supported leg to feel heavy. Gently turn the thigh to rock the calf a little from side to side, letting the toes follow.',
-  'Stay on the muscle belly, away from the back of the knee and the Achilles tendon. Stop for tingling, numbness or sharp pain.',
+  'Skip rolling for unexplained calf pain, swelling, warmth or redness and seek prompt medical care. Stay away from the knee crease and Achilles tendon. Stop for tingling or pain.',
   'Place a folded towel under the calf instead of a roller.',
   {support:'calf',aliases:['Foam roller calf release','Calf side rolls']})
 
@@ -164,9 +164,9 @@ const restingKnee:Leg=[[0,-.418,-1],restingShin,restingFoot]
 roll('roller-quad','Forearm-supported quad roll',release,Q,I,2,2,30,true,57,
   frames([-.052,0,.052],z=>pose(longProne,restingKnee,77,()=>[[.012,-1,-.08-z/.315],[0,.009,1],[0,.028,1]],
     {offset:[0,-.078,z],neck:[0,.16,1]})),
-  'Start on hands and knees with a short foam roller under one mid-thigh. Lower onto both forearms with the other knee down for support.',
+  'Start on hands and knees with a short soft roller just in front of the left knee. Extend the left leg over it until the mid-thigh rests on the roller. Lower to your forearms.',
   'Press lightly through the forearms and supporting knee to shift forward and back over a small section of thigh. Keep the pressure gentle.',
-  'Keep the roller away from the kneecap and the hip crease. Stop for pain or loss of control through the lower back.',
+  'Stay clear of the kneecap and hip crease. Stop if the back sags. Return to your hands and right knee to unload the thigh before moving the roller.',
   'Leave more weight on the opposite knee or choose a seated quad stretch.',
   {position:'prone',contacts:[...rollingSupport],support:'thigh',aliases:['Quadriceps foam rolling']})
 

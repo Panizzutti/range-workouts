@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react'
-import { useState } from 'react'
-import { eligible } from '../builder'
+import { useEffect, useRef, useState } from 'react'
+import { eligible, usedMoves } from '../builder'
 import {
   equipment,
   kinds,
@@ -27,6 +27,23 @@ import {
 import { useRange } from '../store'
 import { Counter, Message, Sheet, Toggle } from './Common'
 import { MuscleSelector } from './Muscles'
+// Dirty floor temporarily adds every contact except soles. Remember the
+// previous selection so toggling it twice never loses a narrower exclusion.
+export function useFloorMode(value: Contact[], locked: Contact[] = []) {
+  const dirty = noFloor.every((c) => value.includes(c))
+  const previous = useRef<Contact[]>([])
+  useEffect(() => {
+    if (!dirty) previous.current = value
+  }, [value, dirty])
+  const toggleFloor = (on: boolean) =>
+    unique([
+      ...locked,
+      ...(on
+        ? [...value, ...noFloor]
+        : [...previous.current.filter((x) => x !== 'feet'), ...value.filter((x) => x === 'feet')]),
+    ])
+  return { dirty, toggleFloor, floorLocked: noFloor.every((x) => locked.includes(x)) }
+}
 export function Contacts({
   value,
   change,
@@ -36,7 +53,7 @@ export function Contacts({
   change: (c: Contact[]) => void
   locked?: Contact[]
 }) {
-  const dirty = noFloor.every((c) => value.includes(c))
+  const { dirty, toggleFloor, floorLocked } = useFloorMode(value, locked)
   const commit = (c: Contact[]) => change(unique([...locked, ...c]))
   return (
     <section className="contact-settings">
@@ -44,12 +61,12 @@ export function Contacts({
         title="Dirty floor"
         copy="Only shoe soles on the ground, including setup and exit. Clean supports are allowed."
         value={dirty}
-        disabled={noFloor.every((x) => locked.includes(x))}
-        change={(on) => commit(on ? noFloor : [])}
+        disabled={floorLocked}
+        change={(on) => change(toggleFloor(on))}
       />
       <div className="sub-title">
         <h3>Avoid floor contact with</h3>
-        {value.length > 0 && (
+        {value.some((x) => !locked.includes(x)) && (
           <button className="text-button" onClick={() => commit([])}>
             Clear
           </button>
@@ -189,6 +206,41 @@ export function Filters({
           </section>
         )}
         <Contacts value={o.avoid} change={(avoid) => patch({ avoid })} locked={d.prefs.avoid} />
+        {coach && (
+          <section>
+            <h3>My library</h3>
+            <Toggle
+              title="Favorites only"
+              value={!!o.onlyFavorites}
+              copy={
+                d.stars.length
+                  ? d.stars.length + ' saved movements'
+                  : 'Tap a heart in an exercise guide to save it.'
+              }
+              change={(on) => patch({ onlyFavorites: on ? [...d.stars] : undefined })}
+            />
+            <div className="chips">
+              <button aria-pressed={!o.avoidUsed} onClick={() => patch({ avoidUsed: undefined })}>
+                Allow repeats
+              </button>
+              <button
+                aria-pressed={o.avoidUsed?.period === 'week'}
+                onClick={() => patch({ avoidUsed: usedMoves(d, 'week') })}
+              >
+                Skip last 7 days
+              </button>
+              <button
+                aria-pressed={o.avoidUsed?.period === 'ever'}
+                onClick={() => patch({ avoidUsed: usedMoves(d, 'ever') })}
+              >
+                Never tried
+              </button>
+            </div>
+            <p className="caption">
+              Checks completed movements on this device. Skipped movements stay eligible.
+            </p>
+          </section>
+        )}
         <section>
           <Toggle
             title="Standing movements only"

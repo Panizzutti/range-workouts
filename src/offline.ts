@@ -18,20 +18,16 @@ export function useOffline() {
     }
     if (force) note('Checking for updates…')
     try {
+      if (!reg.current) {
+        const existing = await navigator.serviceWorker.getRegistration('/')
+        if (existing?.active?.scriptURL === location.origin + '/sw.js') reg.current = existing
+      }
       if (!reg.current)
         reg.current = await navigator.serviceWorker.register('/sw.js', {
           scope: '/',
           updateViaCache: 'none',
         })
       const r = reg.current
-      if (force && navigator.onLine) {
-        try {
-          await r.update()
-        } catch {
-          // A check for a new worker failing does not invalidate the current cache.
-          if (!r.active) throw Error('Missing active worker')
-        }
-      }
       const watch = (sw: ServiceWorker | null) => {
         if (!sw) return
         const update = () => {
@@ -40,7 +36,8 @@ export function useOffline() {
             pending(false)
             sw.postMessage({ type: 'CHECK' })
           }
-          if (sw.state === 'redundant' && !r.active) {
+          if (sw.state === 'redundant' && !r.active && (!r.installing || r.installing === sw)) {
+            reg.current = undefined
             mark(false)
             note('Download incomplete. Check your connection and free space.')
           }
@@ -50,9 +47,22 @@ export function useOffline() {
       }
       r.onupdatefound = () => watch(r.installing)
       watch(r.installing ?? r.waiting)
-      if (r.active) r.active.postMessage({ type: force ? 'REPAIR' : 'CHECK' })
+      if (r.active) {
+        // Ask the current worker first. Slow Wi-Fi or a captive portal must not
+        // block access to an already complete library.
+        r.active.postMessage({ type: force && !r.waiting ? 'REPAIR' : 'CHECK' })
+        if (navigator.onLine && !r.installing && !r.waiting)
+          void r.update().catch(() => {
+            // An update failure does not invalidate the active cache.
+          })
+      } else if (!r.installing && !r.waiting) {
+        reg.current = undefined
+        mark(false)
+        note('Download incomplete. Check your connection and free space.')
+      }
       if (!r.active && !navigator.onLine) note('Connect to download all movements and demos.')
     } catch {
+      if (!reg.current?.active) reg.current = undefined
       mark(false)
       note('Offline download unavailable. Reconnect in Safari to try again.')
     }
@@ -84,10 +94,9 @@ export function useOffline() {
   return {
     online,
     offlineReady,
-    offlineDetail:
-      updateReady && offlineReady
-        ? 'An update is ready. Close every Range window and reopen after training to apply it.'
-        : offlineDetail,
+    offlineDetail: updateReady
+      ? 'An update is ready. Close every Range window and reopen after training to apply it.'
+      : offlineDetail,
     retryCache: () => void check(true),
   }
 }

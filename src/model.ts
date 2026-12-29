@@ -53,6 +53,14 @@ export const unique = <T>(a: T[]) => Array.from(new Set(a))
 export const toggle = <T>(a: T[], v: T) => (a.includes(v) ? a.filter((x) => x !== v) : [...a, v])
 export const summarize = (a: string[], n = 3) =>
   a.slice(0, n).map(title).join(' · ') + (a.length > n ? ' +' + (a.length - n) : '')
+const targets = z.object({
+  moves: z.number().int().min(1).max(28).optional(),
+  seconds: z.number().int().min(10).max(45).optional(),
+  sets: z.number().int().min(1).max(5).optional(),
+  reps: z.number().int().min(1).max(30).optional(),
+  rest: z.number().int().min(30).max(300).optional(),
+})
+export type Targets = z.infer<typeof targets>
 export const choice = z.object({
   focus: z.enum(['stretch', 'gym', 'mixed']),
   minutes: z.number().int().min(1).max(180),
@@ -66,6 +74,9 @@ export const choice = z.object({
   rare: z.number().int().min(1).max(5),
   exclude: z.array(z.string()),
   skipMuscles: z.array(z.enum(muscles)).default([]),
+  onlyFavorites: z.array(z.string()).optional(),
+  avoidUsed: z.object({ period: z.enum(['week', 'ever']), ids: z.array(z.string()) }).optional(),
+  targets: targets.optional(),
 })
 export type Options = z.infer<typeof choice>
 export const defaults: Options = {

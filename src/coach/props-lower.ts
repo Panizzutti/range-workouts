@@ -10,18 +10,20 @@ const bracket=0x425968
 const grip=0x293d49
 
 // Static supports are placed from the end poses, then left fixed while the body moves.
+const sideBrace = new Set(['lo-step-calf','lo-step-soleus','lo-step-hip-dip','lo-arch-ball','lo-standing-strap-quad'])
 function wall(c:PropContext) {
   const {e,shape,boxGeometry,palm,l,r,first,last}=c
-  const side=e.id==='lo-wall-ballet-brush'||e.id==='lo-wall-abductor'
-  const hand=e.id==='lo-wall-quad'||e.id==='lo-wall-ballet-brush'?r:l
+  const brace=sideBrace.has(e.id)
+  const side=brace||e.id==='lo-wall-ballet-brush'||e.id==='lo-wall-abductor'
+  const hand=brace||e.id==='lo-wall-quad'||e.id==='lo-wall-ballet-brush'?r:l
   const p=mix(palm(first,hand),palm(last,hand))
   const height=e.position==='supine'?1.31:1.97
   const width=e.id==='lo-wall-straddle'?1.54:side?.92:1.13
   const sign=hand==='L'?1:-1
   let plane=side?p[0]+sign*.049:p[2]+.056
-  if(e.support==='hip') plane=e.id==='lo-glute-wall-ball'?-.191:last.hip[2]-.126
-  if(e.support==='toes') plane=first[`toe${l}`][2]+.059
-  if(e.support==='heel') plane=first[`ankle${l}`][2]+.089
+  if(!brace&&e.support==='hip') plane=e.id==='lo-glute-wall-ball'?-.191:last.hip[2]-.126
+  if(!brace&&e.support==='toes') plane=first[`toe${l}`][2]+.059
+  if(!brace&&e.support==='heel') plane=first[`ankle${l}`][2]+.089
   if(e.id==='lo-wall-four') plane=first[`ankle${r}`][2]+.082
   function panel(x:number,y:number,w:number,h:number,opacity:number){
     const center:V=side?[plane,y,.126+x]:[x,y,plane]

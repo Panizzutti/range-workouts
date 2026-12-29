@@ -88,16 +88,28 @@ const self = {
 }
 let online = true,
   fail = '/coach.mesh'
+let stale = ''
 const calls = []
 async function network(path) {
   assert.ok(online, 'attempted to reach network while offline')
   const p = typeof path === 'string' ? path : new URL(path.url).pathname
   calls.push(p)
   if (p === fail) return new Response('Temporary failure', { status: 503 })
+  if (p === stale)
+    return new Response('<title>Previous build</title>', { headers: { 'Content-Type': 'text/html' } })
   return serve(p)
 }
 const sw = await readFile('dist/client/sw.js', 'utf8')
-runInNewContext(sw, { self, caches, URL, fetch: network, Response, Request, console })
+runInNewContext(sw, {
+  self,
+  caches,
+  URL,
+  fetch: network,
+  Response,
+  Request,
+  console,
+  crypto: globalThis.crypto,
+})
 function event(type, extra = {}) {
   let promise
   events[type]({ ...extra, waitUntil: (x) => (promise = x), respondWith: (x) => (promise = x) })
@@ -107,6 +119,13 @@ await assert.rejects(event('install'), /Failed to download/)
 await event('message', { source: client, data: { type: 'CHECK' } })
 assert.equal(messages.at(-1).ready, false, 'a broken install must not claim offline readiness')
 fail = ''
+stale = '/index.html'
+box.delete(stale)
+await assert.rejects(event('install'), /Different release/)
+assert.equal(box.has(stale), false, 'a partially propagated release cannot enter the offline cache')
+await event('message', { source: client, data: { type: 'CHECK' } })
+assert.equal(messages.at(-1).ready, false)
+stale = ''
 await event('install')
 stores.set('range-static-old', {})
 stores.set('unrelated-app', {})
@@ -131,6 +150,28 @@ for (const path of [
 ])
   assert.equal(event('fetch', { request: request(path) }), undefined)
 assert.equal(event('fetch', { request: request('/', { method: 'POST' }) }), undefined)
+const results = []
+const scan = () =>
+  event('message', {
+    source: client,
+    data: { type: 'AUDIT' },
+    ports: [{ postMessage: (m) => results.push(m) }],
+  })
+const countBeforeScan = calls.length
+await scan()
+assert.equal(results.at(-1).valid, served.size - 1)
+assert.equal(results.at(-1).ready, true)
+box.set('/coach.mesh', new Response('corrupt but present'))
+await scan()
+assert.equal(results.at(-1).valid, served.size - 2)
+assert.equal(results.at(-1).ready, false)
+assert.equal(calls.length, countBeforeScan, 'on-device integrity check must never access the network')
+online = true
+await event('message', { source: client, data: { type: 'REPAIR' } })
+await scan()
+assert.equal(results.at(-1).ready, true)
+assert.equal(calls.length, countBeforeScan + 1, 'only damaged files need a new download')
+assert.equal(calls.at(-1), '/coach.mesh')
 box.delete('/coach.mesh')
 await event('message', { source: client, data: { type: 'CHECK' } })
 assert.equal(messages.at(-1).ready, false)
@@ -141,5 +182,5 @@ assert.equal(calls.at(-1), '/coach.mesh')
 console.log(
   'Verified ' +
     served.size +
-    ' production files byte-for-byte, home icons, offline boot, interrupted install, cache repair and API isolation.',
+    ' production files byte-for-byte, home icons, offline boot, interrupted and mixed-version installs, offline digest checks, corrupt-file repair and API isolation.',
 )
