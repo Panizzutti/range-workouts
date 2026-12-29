@@ -331,9 +331,13 @@ export function Trainer() {
     write('')
     wait(true)
     const source = useAPI ? 'OpenAI' : 'On device'
+    const symptoms = question.replace(
+      /\bpain[- ]free\b|\b(?:without|no|avoid|avoiding) (?:any )?pain\b/gi,
+      '',
+    )
     if (
-      /\b(?:injury|injured|surgery|fracture|torn|numbness|severe pain|sharp pain|chest pain|rehab|painful|dizzy|hurts|dizziness|dislocation|through (the )?pain)\b/i.test(
-        question,
+      /\b(?:injur(?:y|ies|ed)|surgery|post[- ]op|fractur(?:e|ed)|sprain(?:ed)?|torn|numb(?:ness)?|tingling|pain|rehab(?:ilitation)?|painful|dizzy|hurts?|dizziness|dislocat(?:ion|ed)|fainted|fainting)\b/i.test(
+        symptoms,
       )
     ) {
       finish(

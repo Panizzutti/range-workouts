@@ -27,8 +27,17 @@ export function say(text: string) {
     const msg = new SpeechSynthesisUtterance(text)
     msg.lang = 'en-US'
     msg.rate = 1
-    const voice = speechSynthesis.getVoices().find((v) => v.localService && v.lang === 'en-US')
-    if (voice) msg.voice = voice
+    // Prefer a downloaded voice, including iPhones that only have a local
+    // British, Australian or other English variant.
+    const voices = speechSynthesis
+      .getVoices()
+      .filter((v) => v.localService && /^en(?:[-_]|$)/i.test(v.lang))
+    const voice = voices.find((v) => /^en[-_]US$/i.test(v.lang)) ?? voices[0]
+    if (voice) {
+      msg.voice = voice
+      msg.lang = voice.lang.replace('_', '-')
+    }
+    if (speechSynthesis.paused) speechSynthesis.resume()
     speechSynthesis.speak(msg)
     return true
   } catch {

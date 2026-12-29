@@ -19,7 +19,7 @@ import { useMemo, useState, type ChangeEvent } from 'react'
 import { ping, prepareAudio, say } from '../audio'
 import { strongCSV, toCSV } from '../history'
 import { day, formatDay, validateData, weightUnits, type Data, type Prefs, type Unit } from '../model'
-import { readBackup, shareFile, storageLabel } from '../persistence'
+import { copyText, readBackup, shareFile, storageLabel } from '../persistence'
 import { useRange } from '../store'
 import {
   Confirm,
@@ -175,8 +175,25 @@ export function Settings() {
         <MenuRow
           icon={HeartPulse}
           title="Training tips & privacy"
-          copy={storageLabel() + ' · Range 1.2'}
+          copy={storageLabel() + ' · Range 1.2.1'}
           onClick={() => show({ kind: 'about' })}
+        />
+        <MenuRow
+          title="Share Range"
+          icon={Share}
+          copy="Send the app link without your workouts or profile"
+          onClick={async () => {
+            const url = location.origin + '/'
+            if (navigator.share) {
+              try {
+                await navigator.share({ title: 'Range · Stretch & Strength', url })
+                return
+              } catch (error) {
+                if ((error as Error).name === 'AbortError') return
+              }
+            }
+            toast((await copyText(url)) ? 'App link copied' : 'Could not copy the app link')
+          }}
         />
       </div>
     </Sheet>

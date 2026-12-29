@@ -278,6 +278,12 @@ export function PlanDetails({ plan, shared = false }: { plan: Routine; shared?: 
     >
       <h2 className="big-heading">{plan.name}</h2>
       <PlanMeta plan={plan} />
+      {plan.items.some((i) => map.get(i.ex)?.level === 3) && (
+        <Message warn>
+          Includes advanced movements. Check each setup and exit before starting. Swap exercises you
+          haven’t learned with a qualified coach.
+        </Message>
+      )}
       {shared && (
         <Message>
           Review the equipment and form guides before you train. Your own exclusions apply. Bookmark this

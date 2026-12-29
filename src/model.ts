@@ -101,9 +101,15 @@ const isoDay = z
   .refine((d) => Number.isFinite(asDate(d).getTime()) && day(asDate(d)) === d)
 const date = z.number().finite().min(0).max(8640000000000000)
 const count = z.number().int().min(1)
+// A 1.1 swap could save a half second when a 15s suggestion got the 1.5× cap.
+// Recover those old routines instead of rejecting an otherwise valid profile.
+const legacyInterval = z.preprocess(
+  (s) => (typeof s === 'number' && s >= 1 && s % 1 === 0.5 ? Math.round(s) : s),
+  count.max(3600),
+)
 const step = z.object({
   ex: text,
-  secs: count.max(3600),
+  secs: legacyInterval,
   sets: count.max(50),
   reps: count.max(1000),
   kg: z.number().min(0).max(2500),

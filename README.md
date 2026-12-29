@@ -14,10 +14,14 @@ These previews use the app’s actual 3D mesh, poses and cues. The app also lets
 
 ## Install on iPhone
 
+<a href="docs/Range-install.png"><img align="right" width="216" src="docs/Range-install.png" alt="Scan this QR code to open Range in Safari"></a>
+
 1. Open [Range](https://range-workouts.placidwoodpecker5.chatgpt.site/) in Safari. Tap **Share → Add to Home Screen**. Choose **Open as Web App** if offered and tap **Add**.
 2. Launch **Range from the new icon** while online. Open **Settings** and wait for **Ready offline**. The first download includes the complete exercise library and 3D demonstrations.
 3. Switch to Airplane Mode. Tap **Settings → Ready offline → Check this device** to verify the contents of every saved app file, test a local write and read, and check device support. Request persistent storage if offered. Tap **Test sound** in Settings. Turn up media volume and choose a downloaded English voice in iOS if needed. Start a short session to check audio and movement playback.
 4. Save an initial backup through **Settings → Backup & restore → Save full backup → Save to Files**. You can choose iCloud Drive. Repeat after important changes.
+
+[Share the installation card](docs/Range-install.png) with friends or tap **Settings → Share Range**. Only the public app link is shared. Each installation keeps its own history.
 
 Keep the app visible while training. The screen wake lock depends on iOS, battery settings and browser support. Range pauses when hidden so an interruption cannot silently complete your session. If the device suspends playback, open Range and tap Resume. If WebGL is unavailable, the pose viewer keeps the joint animation and controls available.
 

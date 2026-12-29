@@ -34,6 +34,16 @@ test('device writes remain ordered across rapid changes, including empty saves',
   assert.deepEqual(latest.saved, [])
   assert.deepEqual(latest.stars, ['up-cross-body'])
 })
+test('older half-second swaps restore without accepting invalid intervals', () => {
+  const saved = (secs: number) => ({
+    ...blank(),
+    saved: [{ ...daily, items: [{ ...daily.items[0], secs }] }],
+  })
+  assert.equal(readBackup(JSON.stringify(saved(22.5))).saved[0].items[0].secs, 23)
+  assert.throws(() => readBackup(JSON.stringify(saved(10.3))))
+  assert.throws(() => readBackup(JSON.stringify(saved(-1))))
+  assert.throws(() => readBackup(JSON.stringify(saved(3600.5))))
+})
 test('reopened in-flight workout is paused at last known activity and serializable', async () => {
   const d = await readData()
   const a = begin(daily, d.prefs, undefined, Date.now() - 40000)

@@ -288,7 +288,6 @@ export function Workout({ session: a }: { session: Active }) {
     clear()
     if (h.logs.length) {
       show({ kind: 'success', h })
-      if (d.prefs.speech) say('Session complete.')
     } else toast('No exercises were logged')
   }
   useEffect(() => {
@@ -387,9 +386,11 @@ export function Workout({ session: a }: { session: Active }) {
       gear: [...equipment],
       level: 3,
     }
-    const pool = eligible(db, rules).filter(
-      (x) => !d.prefs.hidden.includes(x.id) && !d.prefs.avoid.some((c) => x.contacts.includes(c)),
-    )
+    const pool = eligible(db, {
+      ...rules,
+      exclude: unique([...rules.exclude, ...d.prefs.hidden]),
+      avoid: unique([...rules.avoid, ...d.prefs.avoid]),
+    })
     if (append) {
       show({
         kind: 'picker',
@@ -748,6 +749,12 @@ export function Workout({ session: a }: { session: Active }) {
 }
 export function Success({ h }: { h: RecordData }) {
   const { d, go, save, map, clear, replace, set } = useRange()
+  // Let the final timer clean up its outgoing speech before announcing the
+  // result. Otherwise Safari can immediately cancel the completion cue.
+  useEffect(() => {
+    if (d.prefs.speech) say('Session complete.')
+    return silence
+  }, [h.id])
   const stats = shareStats(h),
     saved = d.saved.some((p) => p.id === h.plan.id)
   const actual = unique(h.logs.flatMap((l) => map.get(l.ex)?.primary ?? []))

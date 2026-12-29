@@ -424,6 +424,12 @@ export function ExerciseDetail({ id }: { id: string }) {
           This movement conflicts with your saved exclusions. You can still review its form guide.
         </Message>
       )}
+      {!blocked && e.level === 3 && (
+        <Message warn>
+          Advanced movement. Try it only with experience, a secure setup and qualified guidance if you’re
+          unsure. Read the easier option first.
+        </Message>
+      )}
       <div className="chips passive">
         {tags.map((t) => (
           <span key={t}>{t}</span>
@@ -490,8 +496,8 @@ export function ExerciseDetail({ id }: { id: string }) {
             <small>Includes setup and exit. Support surfaces are listed under equipment.</small>
           </div>
           <Message>
-            Work within a comfortable range. Stop for sharp pain, tingling, numbness, dizziness or loss
-            of control.
+            Work within a comfortable range. Stop for pain, tingling, numbness, dizziness or loss of
+            control.
           </Message>
           <details className="all-muscles">
             <summary>About the rarity rating</summary>

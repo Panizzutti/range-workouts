@@ -208,6 +208,36 @@ test('safety message replaces a workout in response to a rehab request', async (
   assert.ok(text(/cannot assess an injury/))
   assert.equal(screen.queryByText('Review & edit'), null)
 })
+test('coach distinguishes a request for pain-free movement from a report of current symptoms', async () => {
+  open()
+  click(text('Build with AI'))
+  input(screen.getByPlaceholderText(/15 min hips/), 'My knee is tingling, give me leg stretches')
+  click(button('Build workout'))
+  assert.ok(text(/cannot assess an injury/))
+  assert.equal(screen.queryByText('Review & edit'), null)
+  click(button('Start over'))
+  input(screen.getByPlaceholderText(/15 min hips/), 'A gentle, pain-free stretch with no equipment')
+  click(button('Build workout'))
+  assert.ok(button('Review & edit'))
+})
+test('sharing the app only sends its public home URL, with no route or profile details', async () => {
+  history.replaceState(null, '', '/?from=private#explore')
+  const sent: ShareData[] = []
+  const descriptor = Object.getOwnPropertyDescriptor(navigator, 'share')
+  Object.defineProperty(navigator, 'share', {
+    configurable: true,
+    value: async (options: ShareData) => sent.push(options),
+  })
+  try {
+    open()
+    click(button('Settings'))
+    click(dialog().getByText('Share Range'))
+    assert.deepEqual(sent, [{ title: 'Range · Stretch & Strength', url: location.origin + '/' }])
+  } finally {
+    if (descriptor) Object.defineProperty(navigator, 'share', descriptor)
+    else Reflect.deleteProperty(navigator, 'share')
+  }
+})
 test('a favorites-only workout has a helpful empty state and respects contact filters', async () => {
   open()
   click(text('Build with AI'))
@@ -420,4 +450,139 @@ test('fullscreen session retains timer, pause, extra time and resume controls', 
   const active = (await readData()).session
   assert.ok(active?.pausedAt)
   assert.equal(active.stageMs, 20000)
+})
+test('a complete rare routine advances hands-free, cues both sides and saves once to local storage', async (t) => {
+  const spoken: string[] = []
+  const voices: string[] = []
+  const synthesis = {
+    speak: ({ text, voice }: { text: string; voice?: { lang: string } }) => {
+      if (text.trim()) voices.push(voice?.lang ?? '')
+      spoken.push(text)
+    },
+    cancel: () => spoken.push('[cancel]'),
+    getVoices: () => [
+      { localService: false, lang: 'en-US' },
+      { localService: true, lang: 'en-GB' },
+    ],
+  }
+  const saved = new Map<string, PropertyDescriptor | undefined>()
+  for (const [k, v] of Object.entries({
+    speechSynthesis: synthesis,
+    SpeechSynthesisUtterance: class {
+      constructor(public text: string) {}
+    },
+  })) {
+    saved.set(k, Object.getOwnPropertyDescriptor(globalThis, k))
+    Object.defineProperty(globalThis, k, { configurable: true, value: v })
+  }
+  Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: synthesis })
+  // Only virtualize the workout's clock and heartbeat. The React tree,
+  // storage queue, side cues and save path all run as normal.
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-04-04T14:00:00Z') })
+  try {
+    const data = blank()
+    data.prefs.sounds = false
+    history.replaceState(null, '', '/#routine=rare')
+    render(<Application initial={data} />)
+    click(dialog().getByRole('button', { name: 'Start session' }))
+    for (let second = 0; second < 362; second++) {
+      await act(async () => {
+        t.mock.timers.tick(1000)
+      })
+    }
+    assert.ok(dialog().getByText('Session complete'))
+    assert.equal(spoken.filter((v) => v.startsWith('Switch sides')).length, 2)
+    assert.equal(spoken.filter((v) => v.startsWith('Get ready')).length, 7)
+    assert.equal(spoken.filter((v) => v.startsWith('Session complete')).length, 1)
+    assert.equal(spoken.at(-1), 'Session complete.')
+    assert.ok(voices.length > 0 && voices.every((v) => v === 'en-GB'))
+    await pendingWrites()
+    const result = await readData()
+    assert.equal(result.session, null)
+    assert.equal(result.history.length, 1)
+    assert.ok(result.history[0].seconds >= 360 && result.history[0].seconds <= 361)
+    assert.equal(result.history[0].logs.length, 9)
+    assert.equal(result.history[0].logs.filter((l) => l.side === 'left').length, 2)
+    assert.equal(result.history[0].logs.filter((l) => l.side === 'right').length, 2)
+  } finally {
+    cleanup()
+    t.mock.timers.reset()
+    for (const [k, v] of saved) {
+      if (v) Object.defineProperty(globalThis, k, v)
+      else Reflect.deleteProperty(globalThis, k)
+    }
+    Reflect.deleteProperty(window, 'speechSynthesis')
+  }
+})
+test('online coach only sends eligible moves and one opted-in summary, with private data left out', async (t) => {
+  const sent: any[] = []
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input) === '/api/access')
+      return Response.json({ owner: true, signedIn: true, ready: true })
+    if (String(input) !== '/api/coach') throw Error('Unexpected request')
+    const request = JSON.parse(String(init?.body))
+    sent.push(request)
+    return Response.json({
+      plan: {
+        name: 'Mock flow ' + sent.length,
+        items: [{ id: request.candidates[0].id, sets: 1, reps: 1, seconds: 20, rest: 0 }],
+      },
+      usage: { input: 120, output: 40 },
+    })
+  })
+  const d = blank()
+  d.stars = ['lo-draw-bow', 'up-side-bend', 'up-child']
+  d.prefs.hidden = ['up-side-bend']
+  d.history = [
+    {
+      id: 'secret-session-id',
+      name: 'personal title',
+      note: 'private note',
+      source: 'session',
+      seconds: 120,
+      start: Date.now() - 400000,
+      plan: daily,
+      logs: [
+        {
+          ex: 'up-neck-tilt',
+          index: 0,
+          round: 1,
+          side: 'left',
+          kg: 0,
+          reps: 0,
+          secs: 30,
+          tag: 'Working',
+          note: 'secret set note',
+        },
+      ],
+    },
+  ]
+  render(<Application initial={d} />)
+  click(text('Build with AI'))
+  await screen.findByRole('switch', { name: /Use online coach/ })
+  assert.equal(sent.length, 0)
+  input(screen.getByPlaceholderText(/15 min hips/), 'Only my favorites, dirty floor')
+  click(button('Build workout'))
+  await screen.findByText('Mock flow 1')
+  assert.deepEqual(
+    sent[0].candidates.map((c: any) => c.id),
+    ['lo-draw-bow'],
+  )
+  assert.ok(!('summary' in sent[0]))
+  assert.ok(!('onlyFavorites' in sent[0].filters))
+  assert.ok(!('exclude' in sent[0].filters))
+  click(screen.getByRole('switch', { name: /Include recent training/ }))
+  click(button('Update'))
+  await screen.findByText('Mock flow 2')
+  assert.equal(sent[1].summary.length, 1)
+  assert.deepEqual(Object.keys(sent[1].summary[0]).sort(), ['date', 'duration', 'sets', 'targets'])
+  click(button('Update'))
+  await screen.findByText('Mock flow 3')
+  assert.ok(!('summary' in sent[2]))
+  assert.doesNotMatch(
+    JSON.stringify(sent),
+    /secret-session|personal title|secret set note|private note|up-neck-tilt|up-side-bend|up-child/,
+  )
+  await pendingWrites()
+  assert.equal((await readData()).usage.length, 3)
 })

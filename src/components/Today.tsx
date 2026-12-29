@@ -5,6 +5,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Database,
   Dumbbell,
   Flame,
   History as HistoryIcon,
@@ -12,6 +13,7 @@ import {
   Play,
   Plus,
   Repeat2,
+  Smartphone,
   Sparkles,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -102,6 +104,17 @@ export function Today() {
     past = date < today
   const scheduled = d.schedule.filter((x) => x.date === date)
   const logs = d.history.filter((x) => day(x.start) === date)
+  const ios =
+    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  const needsInstall =
+    ios &&
+    !matchMedia('(display-mode: standalone)').matches &&
+    !(navigator as Navigator & { standalone?: boolean }).standalone
+  const backupDue =
+    d.history.length >= 3 &&
+    d.history.some((h) => h.start > d.lastBackup) &&
+    Date.now() - d.lastBackup > 14 * 86400000
   const plan = scheduled[0]?.plan ?? (past ? logs[0]?.plan : undefined) ?? daily
   const highlighted = primaryOf(plan, map)
   const secondary = unique(plan.items.flatMap((x) => map.get(x.ex)!.secondary)).filter(
@@ -335,6 +348,22 @@ export function Today() {
           </div>
         </div>
         <div className="panel list">
+          {needsInstall && (
+            <MenuRow
+              icon={Smartphone}
+              title="Add to Home Screen"
+              copy="Install in Safari and check offline access"
+              onClick={() => show({ kind: 'about' })}
+            />
+          )}
+          {backupDue && (
+            <MenuRow
+              icon={Database}
+              title="Back up your workouts"
+              copy="Keep a private copy in Files or iCloud Drive"
+              onClick={() => show({ kind: 'backups' })}
+            />
+          )}
           {d.history.length > 0 ? (
             <MenuRow
               icon={Repeat2}
