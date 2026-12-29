@@ -1,0 +1,418 @@
+import { exercises, isGym, library } from './data/catalog'
+import { equipment, muscles, type Exercise, type Muscle } from './data/types'
+import { interpret } from './language'
+import {
+  blank,
+  defaults,
+  noFloor,
+  title,
+  toItem,
+  uid,
+  unique,
+  type History,
+  type Item,
+  type Options,
+  type Prefs,
+  type Routine,
+} from './model'
+import { duration } from './session'
+
+export const groupMap: Record<string, Muscle[]> = {
+  Hips: ['glutes', 'hip flexors', 'adductors', 'abductors'],
+  Legs: ['hamstrings', 'quads', 'calves', 'shins', 'feet', 'glutes', 'adductors', 'abductors'],
+  Shoulders: ['shoulders', 'traps'],
+  Back: ['upper back', 'lower back', 'lats', 'traps'],
+  Core: ['abs', 'obliques', 'lower back'],
+  Arms: ['biceps', 'triceps', 'forearms', 'hands'],
+  Neck: ['neck', 'traps'],
+  Chest: ['chest'],
+  'Upper body': [
+    'neck',
+    'traps',
+    'shoulders',
+    'upper back',
+    'lats',
+    'chest',
+    'forearms',
+    'biceps',
+    'triceps',
+  ],
+  'Lower body': [
+    'glutes',
+    'hip flexors',
+    'adductors',
+    'abductors',
+    'quads',
+    'hamstrings',
+    'calves',
+    'shins',
+    'feet',
+  ],
+}
+const words: Record<string, Muscle[]> = {
+  ...Object.fromEntries(muscles.map((m) => [m, [m]])),
+  ...Object.fromEntries(Object.entries(groupMap).map(([m, x]) => [m.toLowerCase(), x])),
+  hip: groupMap.Hips,
+  leg: groupMap.Legs,
+  pecs: ['chest'],
+  glute: ['glutes'],
+  butt: ['glutes'],
+  hamstring: ['hamstrings'],
+  groin: ['adductors'],
+  'inner thigh': ['adductors'],
+  'inner thighs': ['adductors'],
+  'outer hip': ['abductors'],
+  calf: ['calves'],
+  quadriceps: ['quads'],
+  quad: ['quads'],
+  shoulder: ['shoulders', 'traps'],
+  'rotator cuff': ['shoulders'],
+  arm: groupMap.Arms,
+  'low back': ['lower back'],
+  thoracic: ['upper back'],
+  spine: groupMap.Back,
+  ankle: ['feet', 'calves', 'shins'],
+  ankles: ['feet', 'calves', 'shins'],
+  wrist: ['forearms', 'hands'],
+  wrists: ['forearms', 'hands'],
+  forearm: ['forearms'],
+  foot: ['feet'],
+  'hip flexor': ['hip flexors'],
+  'hip mobility': groupMap.Hips,
+  'posterior chain': ['hamstrings', 'glutes', 'lower back'],
+}
+export const clean = (x: string) =>
+  x
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+export const titleFor = (m: Muscle[]) =>
+  Object.keys(groupMap).find(
+    (k) => m.length === groupMap[k].length && m.every((x) => groupMap[k].includes(x)),
+  ) ?? (m.length === 0 ? 'Full body' : m.length < 3 ? m.map(title).join(' & ') : 'Targeted')
+export function findMuscles(text: string): Muscle[] {
+  let s = ' ' + clean(text) + ' ',
+    ms: Muscle[] = []
+  for (const key of Object.keys(words).sort((a, b) => b.length - a.length))
+    if (s.includes(' ' + key + ' ')) {
+      ms.push(...words[key])
+      s = s.replaceAll(' ' + key + ' ', ' ')
+    }
+  return unique(ms) as Muscle[]
+}
+export function normalizeSearch(e: Exercise) {
+  return clean(
+    [
+      e.name,
+      e.id.replace(/^(gym|up|lo)-/, ''),
+      e.kind,
+      e.position,
+      ...(e.aliases ?? []),
+      ...e.primary,
+      ...e.secondary,
+      ...e.gear,
+    ].join(' '),
+  )
+}
+export function findMovement(text: string, db = exercises): Exercise | undefined {
+  const name = clean(text)
+  const match =
+    db.find((e) => e.id === text.trim() || clean(e.name) === name) ||
+    db.find(
+      (e) =>
+        e.aliases?.some((a) => clean(a) === name) || clean(e.id.replace(/^(gym|up|lo)-/, '')) === name,
+    )
+  if (match) return match
+  const aliases: Record<string, string> = {
+    squat: 'gym-bodyweight-squat',
+    squats: 'gym-bodyweight-squat',
+    'bodyweight squats': 'gym-bodyweight-squat',
+    'push ups': 'gym-push-up',
+    pushups: 'gym-push-up',
+    'barbell squat': 'gym-barbell-back-squat',
+    bench: 'gym-bench-press',
+    'bench press barbell': 'gym-bench-press',
+    'barbell bench press': 'gym-bench-press',
+    'barbell deadlift': 'gym-deadlift',
+    'deadlift barbell': 'gym-deadlift',
+    'hip flexor stretch': 'lo-standing-hip-flexor',
+    'calf stretch': 'lo-standing-calf',
+    'quad stretch': 'lo-standing-quad',
+    'shoulder stretch': 'up-cross-body',
+    'neck stretch': 'up-neck-tilt',
+    'triceps stretch': 'up-overhead-triceps',
+    'hamstring stretch': 'lo-standing-hamstring',
+    'figure four': 'lo-standing-figure-four',
+    'standing figure 4': 'lo-standing-figure-four',
+    'pull ups': 'gym-pull-up',
+    'pull up': 'gym-pull-up',
+    'air squats': 'gym-bodyweight-squat',
+  }
+  if (aliases[name]) return db.find((e) => e.id === aliases[name])
+  const near = name.length >= 7 ? db.filter((e) => clean(e.name).includes(name)) : []
+  return near.length === 1 ? near[0] : undefined
+}
+export function shoeOnly(e: Exercise) {
+  return (
+    e.contacts.every((c) => c === 'feet') &&
+    (!['supine', 'prone', 'kneeling', 'quadruped', 'side-lying', 'plank', 'inverted'].includes(
+      e.position,
+    ) ||
+      e.gear.some((g) => ['bench', 'machine'].includes(g)))
+  )
+}
+export function reason(e: Exercise, o: Options) {
+  if (
+    e.contacts.some((c) => o.avoid.includes(c)) ||
+    (noFloor.every((t) => o.avoid.includes(t)) && !shoeOnly(e))
+  )
+    return 'Excluded floor contact'
+  if (e.gear.some((g) => !o.gear.includes(g))) return 'Unavailable equipment'
+  if (o.standing && e.position !== 'standing') return 'Standing only'
+  if (o.position && o.position !== e.position) return 'Different position'
+  if (e.level > o.level) return 'Above your difficulty limit'
+  if (e.rarity < o.rare) return 'Below your rarity filter'
+  if (
+    o.exclude.includes(e.id) ||
+    o.skipMuscles.some((m) => e.primary.includes(m) || e.secondary.includes(m))
+  )
+    return 'Excluded movement or muscle'
+  if (o.focus === 'stretch' && isGym(e)) return 'Stretching only'
+  if (o.focus === 'gym' && !isGym(e)) return 'Strength only'
+  if (o.muscles.length && !e.primary.some((m) => o.muscles.includes(m)))
+    return 'Outside muscle selection'
+  return ''
+}
+export const eligible = (db: Exercise[], o: Options) => db.filter((e) => !reason(e, o))
+export function baseOptions(prefs: Prefs): Options {
+  return { ...defaults, avoid: [...prefs.avoid], exclude: [...prefs.hidden] }
+}
+export function parsePrompt(input: string, o: Options = defaults): Options {
+  return interpret(input, o, clean, findMuscles)
+}
+export function previewOptions(o: Options) {
+  const parts = [o.minutes + ' min', titleFor(o.muscles), title(o.focus)]
+  if (o.rare >= 4) parts.push(o.rare === 5 ? 'Hidden gems' : 'Rare moves')
+  if (noFloor.every((t) => o.avoid.includes(t))) parts.push('Shoes only')
+  else if (o.avoid.length) parts.push('No floor on ' + o.avoid.join(', '))
+  if (o.standing) parts.push('Standing')
+  else if (o.position) parts.push(title(o.position))
+  parts.push(
+    o.gear.length === 0
+      ? 'No equipment'
+      : o.gear.length === equipment.length
+        ? 'Full gym'
+        : o.gear.join(', '),
+  )
+  return parts.join(' · ')
+}
+export function rank(pool: Exercise[], o: Options, history: History[], random = Math.random) {
+  const recent = new Set(history.slice(0, 3).flatMap((h) => h.logs.map((l) => l.ex)))
+  const scored = pool.map((e) => ({
+    e,
+    score:
+      random() * 2 +
+      (recent.has(e.id) ? -0.9 : 0) +
+      (o.rare >= 4 ? (e.rarity - 3) * 0.4 : (4 - e.rarity) * 0.19) +
+      (o.gear.length && o.gear.length < 4 && e.gear.length ? 0.5 : 0),
+  }))
+  const chosen: Exercise[] = [],
+    seen = new Map<Muscle, number>()
+  while (scored.length && chosen.length < 90) {
+    const score = ({ e, score }: { e: Exercise; score: number }) => {
+      const mains = e.primary.filter((m) => !o.muscles.length || o.muscles.includes(m))
+      const coverage = Math.min(...mains.map((m) => seen.get(m) ?? 0))
+      const balance =
+        o.focus === 'mixed' && chosen.length && isGym(chosen.at(-1)!) === isGym(e) ? -0.9 : 0
+      return score - coverage * 2 + balance
+    }
+    let best = 0
+    for (let i = 1; i < scored.length; i++) if (score(scored[i]) > score(scored[best])) best = i
+    const e = scored.splice(best, 1)[0].e
+    chosen.push(e)
+    for (const m of e.primary) seen.set(m, (seen.get(m) ?? 0) + 1)
+  }
+  return chosen
+}
+export function fitItems(items: Item[], budget: number, prefs: Prefs, map: Map<string, Exercise>) {
+  const timed = items.filter((i) => !isGym(map.get(i.ex)!))
+  const plan = { items, id: '', name: '' }
+  const cost = (it: Item) => it.sets * (map.get(it.ex)?.unilateral ? 2 : 1)
+  let delta = budget - duration(plan, prefs, map)
+  // Hold lengths stay between 10s and a conservative ceiling. Very short
+  // sessions can still include the complete side switch and prep countdown.
+  for (let pass = 0; pass < 70 && delta !== 0; pass++) {
+    const before = delta
+    for (const item of timed) {
+      const unit = cost(item),
+        dir = Math.sign(delta),
+        e = map.get(item.ex)!
+      const limit = Math.min(60, Math.max(e.seconds, Math.round(e.seconds * 1.5)))
+      if (Math.abs(delta) < unit || item.secs + dir < 10 || item.secs + dir > limit) continue
+      item.secs += dir
+      delta -= dir * unit
+    }
+    if (before === delta) break
+  }
+}
+export function generate(
+  o: Options,
+  db = exercises,
+  history: History[] = [],
+  p = blank().prefs,
+  random = Math.random,
+): Routine | null {
+  const map = new Map(db.map((e) => [e.id, e]))
+  const pool = eligible(db, o)
+  if (!pool.length) return null
+  const order = rank(pool, o, history, random)
+  const items: Item[] = [],
+    budget = o.minutes * 60,
+    plan = {
+      items,
+      id: uid(),
+      name:
+        (o.rare >= 4 ? 'Rare ' : '') +
+        titleFor(o.muscles) +
+        (o.focus === 'gym' ? ' strength' : o.focus === 'mixed' ? ' circuit' : ' flow'),
+      filters: structuredClone(o),
+    }
+  for (let i = 0; i < Math.min(order.length, 36); i++) {
+    const e = order[i],
+      item = toItem(e, history, p.rest)
+    if (e.position === 'hanging' && e.level === 3 && o.level < 3) continue
+    const before = duration(plan, p, map)
+    if (before >= budget * 0.99) break
+    items.push(item)
+    if (isGym(e)) while (item.sets > 1 && duration(plan, p, map) > budget) item.sets--
+    const after = duration(plan, p, map)
+    if (before && after > budget && after - budget > budget - before) {
+      items.pop()
+      continue
+    }
+    if (after >= budget) break
+  }
+  if (!items.length) return null
+  // Put dynamic prep before long holds and reduce repeated floor transitions.
+  const priority = (i: Item) => {
+    const e = map.get(i.ex)!
+    return (
+      (isGym(e) ? 2 : e.kind === 'static' || e.kind === 'release' ? 3 : 1) * 10 +
+      (e.position === 'standing' ? 0 : e.position === 'seated' ? 1 : 2)
+    )
+  }
+  items.sort((a, b) => priority(a) - priority(b))
+  fitItems(items, budget, p, map)
+  return plan
+}
+export function alternatives(e: Exercise, o: Options, db = exercises, omit: string[] = []) {
+  return eligible(db, o)
+    .filter(
+      (v) =>
+        v.id !== e.id &&
+        !omit.includes(v.id) &&
+        v.primary.some((m) => e.primary.includes(m)) &&
+        isGym(e) === isGym(v),
+    )
+    .sort(
+      (a, b) =>
+        Math.abs(e.level - a.level) - Math.abs(e.level - b.level) || a.gear.length - b.gear.length,
+    )
+}
+export function safePlan(plan: Routine, p: Prefs, map = library) {
+  return plan.items.filter((i) => {
+    const e = map.get(i.ex)
+    return (
+      !e ||
+      p.hidden.includes(e.id) ||
+      e.contacts.some((c) => p.avoid.includes(c)) ||
+      (plan.filters && !!reason(e, plan.filters))
+    )
+  })
+}
+function ready(id: string, name: string, ids: string[], art: number, seconds?: number): Routine {
+  return {
+    id,
+    name,
+    art,
+    items: ids.map((key) => {
+      const e = library.get(key)
+      if (!e) throw new Error('Missing preset movement ' + key)
+      const item = toItem(e)
+      return seconds ? { ...item, secs: seconds } : item
+    }),
+  }
+}
+export const daily = ready(
+  'daily',
+  'Full body reset',
+  [
+    'up-neck-tilt',
+    'up-cross-body',
+    'up-overhead-triceps',
+    'up-side-bend',
+    'lo-standing-hip-flexor',
+    'lo-standing-adductor-lunge',
+    'lo-standing-hamstring',
+    'lo-standing-calf',
+  ],
+  0,
+  30,
+)
+export const starters = [
+  ready(
+    'desk',
+    'Desk relief',
+    ['up-neck-tilt', 'up-wrist-flexors', 'up-cross-body', 'up-overhead-triceps', 'up-chest-opener'],
+    1,
+    24,
+  ),
+  ready(
+    'hips',
+    'Hips & legs',
+    [
+      'lo-standing-hip-flexor',
+      'lo-standing-adductor-lunge',
+      'lo-standing-quad',
+      'lo-standing-hamstring',
+      'lo-soleus-split',
+      'lo-standing-calf',
+    ],
+    2,
+    32,
+  ),
+  ready(
+    'strength',
+    'Strength basics',
+    [
+      'gym-bodyweight-squat',
+      'gym-wall-push-up',
+      'gym-bodyweight-good-morning',
+      'gym-standing-calf-raise',
+    ],
+    3,
+  ),
+  ready(
+    'nofloor',
+    'Off the floor',
+    [
+      'up-small-circles',
+      'up-side-bend',
+      'up-thoracic-twist',
+      'lo-standing-hip-flexor',
+      'lo-standing-hamstring',
+      'lo-standing-calf',
+    ],
+    4,
+    28,
+  ),
+  ready(
+    'arms',
+    'Shoulder reset',
+    ['up-cross-body', 'up-overhead-triceps', 'up-chest-opener', 'up-wrist-extensors'],
+    4,
+    30,
+  ),
+]

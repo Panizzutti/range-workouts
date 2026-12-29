@@ -33,10 +33,11 @@ function supportingWall(ctx:PropContext) {
  const elbow=mix(first[`elbow${l}`],last[`elbow${l}`])
  const ahead=(z:number,width=1.38)=>panel(ctx,[-width/2,0,z],[width/2,0,z])
  const beside=(x:number,z=0)=>panel(ctx,[x,0,z-.53],[x,0,z+.62])
- const ball=(p:V,size=.043)=>shape([size,size,size],p,teal,ballGeometry)
+ const ball=(p:V,size=.043)=>shape([size,size,size],p,0xe2bb85,ballGeometry)
  const chest=mix(first.chest,last.chest)
  switch(e.id){
   case 'up-chair-prayer': return ahead(elbow[2]+.404,1.08)
+  case 'up-wall-elbow-draw':
   case 'up-wall-posture':
   case 'up-wall-angel':
   case 'up-wall-pelvis': return ahead(Math.min(first.chest[2],last.chest[2])-.119,1.61)
@@ -108,7 +109,13 @@ function chairOrBench(ctx:PropContext) {
  }else if(e.position==='seated'){
   const edge=e.id==='up-seated-edge-chest'
   furniture(plus(rest,[0,-.106,edge?-.062:.02]),edge?.512:.44,.4,true)
-  if(e.id==='up-table-slide'){
+  if(e.id==='up-bench-side-slide'||e.id==='up-bench-fan'){
+   const wide=e.id==='up-bench-side-slide'
+   const sign=ctx.mirror?-1:1
+   furniture([(wide?.669:.468)*sign,.736,wide?.135:.314],wide?.934:.592,wide?.54:.631)
+   shape([.19,.021,.195],[a[0],.746,a[2]],teal)
+   shape([.19,.023,.013],[a[0],.746,a[2]+.076],0x8dd3bc)
+  }else if(e.id==='up-table-slide'){
    furniture([0,.598,.69],.742,.617)
    shape([.204,.023,.24],plus(a,[0,-.043,0]),teal)
    shape([.204,.025,.013],plus(a,[0,-.043,.093]),0x8dd3bc)
@@ -159,7 +166,15 @@ export function drawUpper(ctx:PropContext):boolean{
  if(gear('doorway'))doorway(ctx)
  if(gear('chair')||gear('bench'))chairOrBench(ctx)
  if(gear('band'))band(ctx)
- if(gear('dowel')){
+ if(e.id==='up-dowel-turn'){
+  // Keep the stick centered over the grip. The hand turns a few millimetres
+  // about the forearm axis as the two ends of the stick exchange sides.
+  const roll=(ctx.j[`hand${l}`][0]-ctx.j[`wrist${l}`][0])*58
+  const axis:V=[Math.sin(roll),Math.cos(roll),0]
+  rod(step(a,axis,.19),step(a,axis,-.19),.012,0xe2bb85)
+  rod(step(a,axis,.19),step(a,axis,.154),.014,teal)
+  rod(step(a,axis,-.19),step(a,axis,-.154),.014,dark)
+ }else if(gear('dowel')){
   const axis=sub(a,b)
   const p=e.id==='up-dowel-outward'||e.id==='up-dowel-rotation'?step(a,axis,-.393):mid
   const size=e.id==='up-overhead-dowel-arc'?.561:.461
@@ -175,16 +190,28 @@ export function drawUpper(ctx:PropContext):boolean{
   }
  }
  if(gear('towel')){
-  if(e.support==='head'){
+  if(e.id==='up-towel-wheel'){
+   const low=plus(mid,[0,-.016,0])
+   rod(a,low,.023,teal)
+   rod(b,low,.023,teal)
+   for(const p of [a,b]){
+    const edge=plus(p,[.023*Math.sign(p[0]),-.104,0])
+    rod(p,edge,.024,teal)
+    rod(edge,step(edge,UP,.015),.025,0x8dd3bc)
+   }
+  }else if(e.support==='head'){
    const side=e.position==='side-lying'
    const [x,y,z]=mix(first.head,last.head)
    const h=Math.max(.029,y-.097)
-   shape([.234,h,.307],[x,h/2,z+(side?0:.05)],teal)
-   shape([.238,.006,.311],[x,h*.53,z+(side?0:.05)],0x87cfb9)
+   // Set the short prone pad under the forehead, clear of the nose.
+   const center=z+(side?-.027:.088)
+   const depth=side?.244:.093
+   shape([.234,h,depth],[x,h/2,center],teal)
+   shape([.238,.006,depth+.003],[x,h*.53,center],0x87cfb9)
   }else if(e.support==='spine'){
    const h=Math.max(.034,first.hip[1]-.104)
-   shape([.186,h,.972],[0,h/2,-.375],teal)
-   for(const z of [.038,-.803])shape([.188,h+.002,.014],[0,h/2,z],0x88d2b7)
+   shape([.088,.972,h/2],[0,h/2,-.375],teal,ctx.cylinder,FRONT)
+   for(const z of [.038,-.803])shape([.089,.014,h/2+.001],[0,h/2,z],0x88d2b7,ctx.cylinder,FRONT)
   }else if(e.id==='up-towel-triceps'){
    const between=plus(mid,[0,-.025,-.04])
    rod(a,between,.024,teal)
@@ -198,10 +225,10 @@ export function drawUpper(ctx:PropContext):boolean{
    foamRoller(ctx,[0,r,-.363],FRONT,.997,r)
   }else if(e.support==='upper-back')foamRoller(ctx,[0,.057,-.445],RIGHT,.646,.057)
  }
- if(e.id==='up-palm-roll')shape([.03,.03,.03],mid,teal,ballGeometry)
+ if(e.id==='up-palm-roll')shape([.03,.03,.03],mid,0xe2bb85,ballGeometry)
  if(e.id==='up-forearm-ball'){
   const center=plus(b,[0,-.041,-.015])
-  shape([.038,.038,.038],center,teal,ballGeometry)
+  shape([.038,.038,.038],center,0xe2bb85,ballGeometry)
  }
  return true
 }

@@ -1,7 +1,7 @@
 import {
   exercise as e, arms, aim, reach, left, up, front, down, chair, chairOpts, one, flow, wallOpts, body, pair, pitch,
   stride, back, supineOpts, doorOpts, seated, kneel, kneelOpts, type Limb,
-  sideOpts, onSide, foldArms, ears, akimbo, lowLunge, quadOpts, quad, seatedOpts, sit, plant, plantedReach, groundedHands
+  sideOpts, onSide, foldArms, ears, lowLunge, quadOpts, quad, seatedOpts, sit, plant, plantedReach, groundedHands
 } from './upper-poses'
 import type { Exercise, Pose, V } from './types'
 
@@ -14,7 +14,11 @@ const thighBrace = (h:number,turn=0) => {
 }
 const lowTwist=(a:number) => thighBrace(42,a)
 const pinwheel = (a:number,w:V) => ({...stride,...body({},51,0,a),...arms([w],[[-.16,-1,.05],[0,-1,-.03]])})
-const glide = (x:number,z=0):Pose => ({...stride,...akimbo,spine:[x,1,z],neck:up,gaze:front,shoulders:left})
+const glide = (x:number,z=0):Pose => {
+ const p:Pose={...stride,spine:[x,1,z],neck:up,gaze:front,shoulders:left}
+ return {...p,...arms(aim(p,[.246,.105,.057],[1,-.28,-.35],[-.2,-.97,.41]),
+  aim(p,[-.246,.105,.057],[-1,-.28,-.35],[.2,-.97,.41],-1))}
+}
 const clap = (a:number) => ({...stride,...body(arms([[.16,.06,1]],[[-.16,.06,1]]),0,0,a)})
 const rhomboid = (p:number) => ({...body({},p),...arms(reach([.046,-.06,.55],[1,-.5,.15],[-.47,-.15,.85]))})
 const doorwayBack = (a:number) => ({
@@ -78,7 +82,7 @@ const book = (turn:number,top?:Limb) => {
 const floorTurn=(turn:number)=>{
  const p=sit({},7,0,turn)
  const near=aim(p,[.307,.001,-.004-turn*.004],[1,-.3,-1],[.25,-.53,.81])
- const far=aim(p,[-.086+.007*turn,.081,.235],[-1,-.23,.83],[.33+.025*turn,-.27,.64],-1)
+ const far=aim(p,[-.086+.007*turn,.096,.235],[-1,-.23,.83],[.33+.025*turn,-.091,.64],-1)
  return {...p,...arms(near,far)}
 }
 const roller = (a:number,c:number) => ({
@@ -102,7 +106,7 @@ export const spineExercises = [
     'Roll the top of the rib cage gently forward, then lift the breastbone toward eye level. Think of changing the shape of the upper back.',
     'Keep the lower back and hips quiet. Avoid throwing the head backward.',
     'Keep the lift small and finish upright instead of leaning back.',
-    {...flow,rarity:3,angle:66,breathe:'Breathe into your upper back as you fold. Inhale across the chest as you lift.'}),
+    {...flow,rarity:3,angle:66,breathe:'Breathe into your upper back as you fold. Inhale across the chest as you lift.',aliases:['Standing thoracic flexion and extension']}),
   e('standing-cat','Standing cat–cow',['upper back','lower back'],'abs',
     [{...thighBrace(34),curve:.032,neck:pitch(14)(up),gaze:pitch(14)(front)},thighBrace(43),{...thighBrace(55),curve:-.059,neck:pitch(74)(up),gaze:pitch(74)(front)}],
     'Soften your knees, hinge forward and let both hands rest above your knees. Leave the neck in line with your spine.',
@@ -116,7 +120,7 @@ export const spineExercises = [
     'Allow one shoulder to dip toward the opposite thigh as your chest turns. Keep both knees pointing over the feet and come back to center.',
     'Use your hands for light support only. Avoid pushing the knees outward.',
     'Bring your feet closer together and turn with your hands on your hips.',
-    {...one,...flow,angle:18,rarity:3}),
+    {...one,...flow,angle:18,rarity:3,aliases:['Hands on thighs thoracic rotation']}),
   e('hinge-windmill','Bent-over windmill',['upper back','obliques'],'shoulders',
     [pinwheel(0,[.11,-1,.02]),pinwheel(19,[.94,-.32,.42]),pinwheel(38,[.66,.68,.26])],
     'Stand wide with knees soft. Hinge at the hips until your torso angles forward and let both arms hang.',
@@ -144,7 +148,7 @@ export const spineExercises = [
     'Sweep both hands together along a level path as your breastbone turns. Keep your hands parallel and return to center.',
     'Avoid pulling farther with one arm or turning the knees inward. Let the head move with the chest.',
     'Bend your elbows and hold both hands near your ribs.',
-    {...one,...flow,angle:21,rarity:3}),
+    {...one,...flow,angle:21,rarity:3,aliases:['Double-arm thoracic rotation']}),
   e('rhomboid','Interlaced upper back stretch','upper back',['shoulders','traps'],
     [rhomboid(0),{...rhomboid(12),curve:-.032,scapula:[0,0,.026],neck:[0,1,.36],gaze:[0,-.42,1]}],
     'Hook your fingers together in front of the chest with palms inward. Keep the elbows slightly bent.',
@@ -158,14 +162,14 @@ export const spineExercises = [
     'Soften the knees and let the hips drift back a short distance. Reach through the arms and feel your shoulder blades glide apart.',
     'Use a fixed frame and stay balanced over your own feet. Never pull on the door, handle or loose trim.',
     'Keep the hands together in open space and round your upper back slightly.',
-    {...doorOpts,angle:52,rarity:3,seconds:20}),
+    {...doorOpts,angle:52,rarity:3,seconds:20,aliases:['Doorway upper back stretch']}),
   e('chair-reach-open','Chair-supported rib rotation','upper back',['obliques','shoulders'],
     [supported(0,[.02,-.61,1]),supported(18,[.91,-.21,.38]),supported(38,[1,.46,.08])],
     'Face a sturdy chair with one hand resting lightly on the backrest. Step back enough to hinge slightly.',
     'Open your free arm outward and a little upward, turning the upper chest with it. Return your hand toward the chair and repeat.',
     'Keep the supporting elbow soft. Avoid pushing the chair sideways or turning through a sore knee.',
     'Rest the free hand on the waist and turn your ribs a few degrees.',
-    {...one,...flow,gear:['chair'],support:'chair-back',angle:28,rarity:4}),
+    {...one,...flow,gear:['chair'],support:'chair-back',angle:28,rarity:4,aliases:['Standing supported thoracic rotation']}),
   e('chair-cat','Seated cat–cow',['upper back','lower back'],'abs',
     [{...chairTouch(13),curve:-.054,...{neck:pitch(25)(up),gaze:pitch(31)(front)}},chairTouch(0),{...chairTouch(-7),curve:.033}],
     'Sit near the front of a firm chair, feet planted and hands resting above your knees.',
@@ -193,35 +197,35 @@ export const spineExercises = [
     'Reach your free hand across toward the outside of the opposite knee. Let the upper ribs follow the hand, then unwind and sit up.',
     'Avoid going between the legs toward the floor. Keep the weight on the seat.',
     'Place both hands across the chest and turn gently without the reach.',
-    {...one,...flow,...chairOpts,angle:16,rarity:4}),
+    {...one,...flow,...chairOpts,angle:16,rarity:4,aliases:['Chair thread the needle']}),
   e('chair-fold','Chair-supported back release','lower back','upper back',
     [seatedHinge(15),seatedHinge(46)],
     'Sit with feet wider than hips. Keep plenty of contact with the seat and rest your hands near the outsides of your thighs.',
     'Hinge forward until your torso approaches your thighs. Let the arms hang on either side of the knees, keeping your feet grounded.',
     'Stay high enough to keep your hands clear of the floor. Come up slowly and stop if you feel light-headed.',
     'Support your forearms on your thighs and stay more upright.',
-    {...chairOpts,angle:49,rarity:2,seconds:25,breathe:'Let the ribs expand into the upper back. Exhale slowly, keeping the belly soft.'}),
+    {...chairOpts,angle:49,rarity:2,seconds:25,breathe:'Let the ribs expand into the upper back. Exhale slowly, keeping the belly soft.',aliases:['Seated forward fold on a chair']}),
   e('tall-turn','Tall-kneeling trunk rotation','upper back','obliques',
     [thorax(0),thorax(29),thorax(0),thorax(-29)],
     'Kneel upright on both knees, using padding as needed. Fold the arms lightly across the chest.',
     'Rotate the sternum to one side, pass through center and repeat on the other side. Let the movement come from the ribs.',
     'Keep the hips over your knees. Stop if your kneecaps or lower back feel uncomfortable.',
     'Sit tall on a chair for the same rotation.',
-    {...kneelOpts,...flow,level:2,angle:20,rarity:3}),
+    {...kneelOpts,...flow,level:2,angle:20,rarity:3,aliases:['Tall kneeling thoracic rotation']}),
   e('lunge-turn','Half-kneeling reach and rotate',['upper back','obliques'],'shoulders',
     [kneeTurn(-13),kneeTurn(26)],
     'Kneel on one padded knee with the other foot forward and a little out to the side. Rest the opposite hand near the front thigh.',
     'Open the arm on the front-leg side as your chest turns toward that knee. Keep your pelvis facing forward and return with control.',
     'Avoid forcing a deep lunge or using your hand to pull on the leg. Choose a chair if you feel unsteady.',
     'Rest both hands on the front thigh and use a small chest turn.',
-    {...halfOpts,...flow,angle:24,rarity:3}),
+    {...halfOpts,...flow,angle:24,rarity:3,aliases:['Half kneeling upper back rotation']}),
   e('half-book','Half-kneeling wall book',['upper back','chest'],'shoulders',
     [halfBook(0,[-.29,.04,1]),halfBook(21,[.64,.18,.81]),halfBook(38,[.94,.19,-.21])],
     'Set up in a half kneel with the back-knee side next to a wall. Reach both arms forward, one hand resting lightly on the wall for balance.',
     'Open the free hand out to the side as your ribs turn toward the front leg. Keep the other arm forward and return as if closing a book.',
     'Keep the knee padded, hips square and movement easy. Never force your free hand toward the wall behind you.',
     'Use a staggered standing stance and reach only halfway out.',
-    {...halfOpts,...flow,gear:['wall'],angle:28,rarity:4}),
+    {...halfOpts,...flow,gear:['wall'],angle:28,rarity:4,aliases:['Half kneeling open book']}),
   e('cat-cow','Cat–cow',['upper back','lower back'],['neck','abs'],
     [fourPoint(.176,-10),fourPoint(.104,-23,.041),fourPoint(.174,-10),fourPoint(.212,19,-.068)],
     'Start on hands and knees with palms under shoulders and knees under hips. Keep elbows soft and spread your fingers.',
@@ -235,7 +239,7 @@ export const spineExercises = [
     'Glide the rib cage a little to one side, lengthening the other side of the waist. Return through center and repeat to the other side.',
     'Keep equal weight across your knees and avoid twisting a planted wrist.',
     'Sit in a chair with arms folded and shift the ribs gently to either side.',
-    {...quadOpts,...flow,angle:35,rarity:4}),
+    {...quadOpts,...flow,angle:35,rarity:4,aliases:['Quadruped lateral spine glide']}),
   e('quad-elbow','Hand-to-ear thoracic rotation','upper back','obliques',
     [earTurn(-4,[.48,-.21,1]),earTurn(11,[.91,-.14,.42]),earTurn(28,[1,.1,.07])],
     'Begin on all fours, then bring one hand lightly beside your ear. Center your weight over the other hand and both knees.',
@@ -249,7 +253,7 @@ export const spineExercises = [
     'Reach the free arm out and up as the rib cage turns. Bring the hand back down alongside the supporting hand. Move at an even pace.',
     'Keep the support elbow soft. Avoid tipping your hips or chasing a vertical arm position.',
     'Keep the moving hand at your waist or practice with your standing hand supported on a chair.',
-    {...one,...quadOpts,...flow,level:2,angle:29,rarity:3}),
+    {...one,...quadOpts,...flow,level:2,angle:29,rarity:3,aliases:['All fours thoracic reach']}),
   e('thread-needle','Thread the needle',['upper back','shoulders'],'obliques',
     [quad(),needle1,needle2],
     'Start on hands and knees with enough room to slide an arm under your chest. Use a soft surface and keep the supporting hand firm.',
@@ -265,31 +269,31 @@ export const spineExercises = [
     'Leave the top hand on your ribs and make a smaller turn.',
     {...sideWith,...flow,rarity:1,angle:23,aliases:['Open book','Side lying thoracic rotation'],breathe:'Inhale across the chest while opening. Exhale slowly as the hands meet.'}),
   e('side-archer','Side-lying archer','upper back',['chest','shoulders'],
-    [book(0),book(15,[[.56,-.34,.9],[-.47,.41,.81]]),book(36,[[.99,-.16,.15],[-.81,.16,.69]])],
+    [book(0),book(15,[[.56,-.34,.9],[-.47,.41,.81]]),book(36,[[.94,-.014,.295],[-.81,.31,.72]])],
     'Lie on your side with arms reaching forward, palms together. Bend the knees and support your head on a folded towel.',
     'Slide the top hand along the lower arm toward your chest. Lead with the bent elbow as the ribs roll open, then slide the hand forward again.',
     'Keep the knees stacked. Avoid pulling your shoulder far behind the line of your ribs.',
     'Slide only as far as the opposite elbow.',
-    {...sideWith,...flow,angle:29,rarity:4}),
+    {...sideWith,...flow,angle:29,rarity:4,aliases:['Open book archer']}),
   e('wall-rhomboid','Shoulder blade ball release','upper back','traps',
     [wallRelief(-.21),wallRelief(.17)],
     'Stand with your back near a wall. Place a soft ball against the muscle between one shoulder blade and the spine, well clear of bone.',
     'Use just enough contact to steady the ball. Move the arm on that side slowly forward and a little up. Relax it down and repeat.',
     'Stay off the spine, neck, shoulder blade edges and ribs that feel tender. Stop for tingling, bruising or pain.',
     'Remove the ball and give yourself a loose hug.',
-    {...one,...wallOpts,gear:['wall','ball'],kind:'release',support:'upper-back',angle:143,rarity:4,seconds:25}),
+    {...one,...wallOpts,gear:['wall','ball'],kind:'release',support:'upper-back',angle:143,rarity:4,seconds:25,aliases:['Rhomboid wall ball massage']}),
   e('roller-thoracic','Supported mid-back extension','upper back','chest',
     [roller(74,.009),roller(79,.04)],
     'Sit on the floor with knees bent and place a soft foam roller crosswise under the upper back, just below the shoulder blades. Support the head in your hands.',
     'Keep the hips and feet heavy. Let the upper back open a few degrees over the roller, then bring it back. Use an easy range.',
     'Skip this if direct pressure on the spine is unsuitable for you. Avoid the neck and low back. Do not push your head back or roll forcefully.',
     'Use a low folded towel for support or try a gentle seated chest lift.',
-    {...supineOpts,...flow,gear:['roller'],support:'upper-back',angle:70,rarity:3,seconds:25,level:2}),
+    {...supineOpts,...flow,gear:['roller'],support:'upper-back',angle:70,rarity:3,seconds:25,level:2,aliases:['Thoracic extension over a foam roller']}),
   e('mat-twist','Cross-legged spine turn','upper back','obliques',
     [floorTurn(0),floorTurn(28)],
     'Sit comfortably on the floor with legs loosely crossed. Let both sitting bones settle and reach up through the crown.',
     'Turn toward one side. Rest the opposite hand near your knee and the other hand beside the hip as you hold an easy twist.',
     'Do not use the arms as levers. Keep the weight even and release the twist before changing sides.',
     'Sit on a chair with feet flat and turn a little less.',
-    {...one,...seatedOpts,angle:24,rarity:2}),
+    {...one,...seatedOpts,angle:24,rarity:2,aliases:['Seated cross-legged spinal twist']}),
 ]

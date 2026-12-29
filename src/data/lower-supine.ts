@@ -100,7 +100,7 @@ mat('strap-hamstring','Strap hamstring stretch',still,H,[G,C],1,1,30,true,61,
   frames([44,68],f=>sup(leg(f,8,0,f-7),rest,webbing)),
   'Loop a strap around the ball of one shoe or foot. Lie back and hold one end in each hand with the other leg long.',
   'Support the leg as it rises, keeping the knee a little soft. Rest at a light pull behind the thigh, with the ankle relaxed.',
-  'Leave slack rather than levering the leg toward your face. Stop at any tingling or sharp pain.',
+  'Leave a little slack in the strap and keep the hip relaxed. Stop at any tingling or sharp pain.',
   'Plant the opposite foot and keep the raised knee more bent.',
   {gear:['strap'],support:'foot',aliases:['Reclined hand to big toe stretch','Supta padangusthasana','Lying hamstring strap stretch']})
 

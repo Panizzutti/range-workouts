@@ -28,31 +28,31 @@ const wallScap=[9.4,11.9].map((a):Pose=>({
 }))
 const benchCross=[0,.5,1].map((t):Pose=>{
   const p=highPlank(.569,.236,.099,.6,{platform:.485,feetWidth:.15})
-  const [a,e]=solve([-.017-.31*t,-.535+.486*t,-.13-.008*t],[.1,0,-1],.315,.27)
+  const [a,e]=solve([-.017-.31*t,-.535+.416*t,-.13+.049*t],[.1,0,-1],.315,.27)
   return {...p,arm:[a,p.arm![1]],elbow:[e,p.elbow![1]],hand:[[-.12-.78*t,-.05,1-.94*t],p.hand![1]]}
 })
 const pressBase=(incline=0):Pose=>({...chairLegs,...torso(incline-90)})
 const pressArm=(t:number,wide:number,pressWidth:number,tuck:number,bottom=.233):Pose=>{
   const distance=wide+(pressWidth-wide)*t
-  return reach([distance-.2,bottom+(.572-bottom)*t,tuck*(1-t)+.014*t],[.93,-.33,.79])
+  return {...reach([distance-.2,bottom+(.572-bottom)*t,tuck*(1-t)+.014*t],[.93,-.33,.79]), hand:pair([0,1,.04])}
 }
 function benchPath(incline:number,wide:number,top:number,tuck:number,low=.233):Pose[]{
   return [1,.5,0].map(t=>({...pressBase(incline),...pressArm(t,wide,top,tuck,low)}))
 }
 const benchBar=benchPath(0,.35,.35,.153)
-const benchDB=benchPath(0,.417,.132,.143)
+const benchDB=benchPath(0,.417,.18,.143)
 const benchIncline=benchPath(27,.34,.34,.161,.263)
-const benchDBincline=benchPath(29,.404,.152,.175,.273)
+const benchDBincline=benchPath(29,.404,.182,.175,.273)
 const closeBench=benchPath(0,.218,.218,.201,.231)
 const neutralPress=[1,.5,0].map((t):Pose=>({
   ...pressBase(0),...reach([.103-.128*t,.239+.337*t,.239-.204*t],[.39,-.45,1])
 }))
 const alternPress=[1,.5,0].map((t):Pose=>{
-  const p=pressArm(t,.395,.15,.152),r=pressArm(1,.395,.15,.152)
+  const p=pressArm(t,.395,.18,.152),r=pressArm(1,.395,.18,.152)
   return {...pressBase(0),arm:[p.arm![0],r.arm![1]],elbow:[p.elbow![0],r.elbow![1]]}
 })
 const dumbbellFloor=[1,.5,0].map(t=>({
-  ...bentSupine,...arms([.79*(1-t)-.083*t,.048+.93*t,.64*(1-t)+.03*t],[-.077,1,-.105+.14*t],[0,1,0])
+  ...bentSupine,...arms([.79*(1-t)-.015*t,.048+.93*t,.64*(1-t)+.03*t],[-.043,1,-.105+.14*t],[0,1,0])
 }))
 const unilateralFloor=[1,.5,0].map((t):Pose=>({
   ...bentSupine,arm:[[.74*(1-t)-.014*t,.013+.963*t,.69*(1-t)+.072*t],[-.81,-.08,.7]],
@@ -98,7 +98,7 @@ export const gymPress=[
     'Keep a line from ankles to shoulders. Bend the elbows back at a diagonal to bring your chest toward the wall, then push away.',
     air.push,'Keep heels grounded. Move the whole body rather than leading with the chin.','Stand closer to the wall.',{support:'hands',angle:58,aliases:['Wall press up']}),
   ex('Incline push-up',push,['shoulders','abs'],['bench'],[1,1,3,8],benchPush,
-    'Brace a sturdy bench against a wall. Grip its edge at shoulder width and step back until your body makes a straight incline.',
+    'Secure a sturdy, non-slip bench so it cannot tip or slide. Grip its edge at shoulder width and step back until your body makes a straight incline.',
     'Bend your elbows toward the back corners of the bench. Lower the chest close to the edge, then press evenly through both hands.',
     air.push,'Check the bench cannot slide. Stop before your hips sag or shoulders pinch.','Use a higher fixed surface or wall.',{position:'plank',support:'hands',angle:57,aliases:['Hands elevated push-up','Push Up (Incline)']}),
   ex('Knee push-up',push,['shoulders','abs'],[],[1,1,2,8],kneePush,

@@ -2,7 +2,7 @@ import type { Pose, V } from './types'
 import {
   BB, DB, DBbench, air, anchor, arc, arms, band, cable, chairLegs, down, ex, front,
   hang, left, legs, machine, one, pair, planted, pull, reach, reverse, seated, seatedAt, sn,
-  cs, standing, stride, toes, torso
+  cs, solve, standing, stride, toes, torso
 } from './gym-rig'
 
 function overheadPull(t:number,width:number,spread:number,depth:number,high=.545,low=.038):Pose {
@@ -23,14 +23,14 @@ const scapPull=[.042,.002,-.031].map(y=>anchor({
   ...arms([.17,1,.17],[.15,1,.27],[.11,1,.024]),scapula:[0,y,0]
 },'wristL',[.292,2.178,.076]))
 const supportPull=[0,.5,1].map(t=>{
-  const z=.236-.184*t
+  const z=.218-.159*t
   return {
-    ...planted(.157,.456+.404*t,z,8),...torso(-6),
+    ...planted(.157,.401+.455*t,z,8),...torso(-6),
     ...armsFromHighAnchor(t,z),offset:[0,0,-z] as V,lift:.219
   }
 })
 function armsFromHighAnchor(t:number,z:number):Pose{
-  const grip=reach([.071,.526-.404*t,.235+z-.236],[.74,-1,0])
+  const grip=reach([.071,.45-.455*t,.137+z],[.74,-1,0])
   return {...grip,hand:pair([0,1,.09])}
 }
 function inverseRow(a:number, h:number, z:number, width:number,spread:number, bend=.02):Pose {
@@ -64,18 +64,26 @@ const pullDown=[108,60,8].map(a=>({
   ...planted(.191,.816,.142,7),...torso(21),
   ...arms(arc(a,4),arc(a+10,-4))
 }))
-const pullover=[87,49,21].map(a=>({
-  ...chairLegs,...torso(-90),
-  ...arms([-.236,sn(a),-cs(a)],[-.364,sn(a+14),-cs(a+14)],[0,sn(a+6),-cs(a+6)])
-}))
+const pullover=[87,68,49,34,21].map(a=>{
+  const u=-.158+.258*(a-21)/66
+  const x=(.057-.2-.315*u/Math.sqrt(1+u*u))/.27
+  const v=Math.sqrt(1-x*x)
+  return {...chairLegs,...torso(-90),
+    ...arms([u,sn(a),-cs(a)],[x,v*sn(a+14),-v*cs(a+14)],[0,sn(a+6),-cs(a+6)])}
+})
 function rowArm(t:number,opening:number,start=.106,finish=-.259):Pose{
   return reach([opening, -.571+.366*t, start+(finish-start)*t],[.25,.13,-1])
 }
-const bentRow=[0,.5,1].map(t=>({
-  ...planted(.19,.708,.319,11), ...torso(53),...rowArm(t,.083,-.044,-.237)
+function barRow(t:number,underhand=false):Pose{
+  const path=underhand?[.038,-.641+.349*t,.094-.094*t*t]:[.089,-.637+.327*t,.059-.146*t*t]
+  const [a,e]=solve(path as V,[.25,.13,-1],.315,.27+.17*.48)
+  return arms(a,e)
+}
+const bentRow=[0,.25,.5,.75,1].map(t=>({
+  ...planted(.19,.708,.319,11), ...torso(53),...barRow(t)
 }))
-const reverseBarRow=[0,.5,1].map(t=>({
-  ...planted(.166,.736,.283,9),...torso(41),...rowArm(t,.036,.023,-.157)
+const reverseBarRow=[0,.25,.5,.75,1].map(t=>({
+  ...planted(.166,.736,.283,9),...torso(41),...barRow(t,true)
 }))
 const bentDBrow=[0,.5,1].map(t=>({
   ...planted(.176,.715,.295,7),...torso(55),...rowArm(t,.102,.018,-.255)
@@ -84,9 +92,10 @@ const supportedRow=[0,.5,1].map(t=>({
   ...seatedAt({...legs([.22,-1,-1.03],[.14,-1,-.39],toes(5,27)),...torso(57)},.665),
   ...rowArm(t,.113,.039,-.237)
 }))
-const tRow=[0,.5,1].map(t=>({
-  ...planted(.265,.694,.325,15),...torso(49),...rowArm(t,-.088,.016,-.174)
-}))
+const tRow=[0,.25,.5,.75,1].map(t=>{
+  const [a,e]=solve([-.101,-.631+.329*t,.034-.076*t*t],[.32,.08,-1],.315,.27+.17*.48)
+  return {...planted(.265,.694,.325,15),...torso(49),...arms(a,e)}
+})
 const singleDBrow=[0,.5,1].map((t):Pose=>{
   const a=rowArm(t,.041,.046,-.25)
   return {
@@ -122,7 +131,9 @@ const facePull=[0,.5,1].map(t=>({
 }))
 const oneDBrow=[0,.5,1].map((t):Pose=>{
   const p=rowArm(t,.086,.051,-.23)
-  return {...reverse(stride(.747,.382,-.245,20)),...torso(53),...left(p.arm![0],p.elbow![0],[.012,-1,-.08],[-.22,-1,.12])}
+  const [a,b]=solve([.065,-.48,-.197],[-.526,0,-1],.315,.27)
+  return {...reverse(stride(.747,.382,-.245,20)),...torso(53),
+    arm:[p.arm![0],a],elbow:[p.elbow![0],b],hand:[p.elbow![0],[.06,-.55,1]]}
 })
 const bandPull=[0,.5,1].map(t=>({
   ...standing(.185,7),...torso(-3),...reach([.063,.469-.514*t,.32-.136*t],[.86,-1,.12])

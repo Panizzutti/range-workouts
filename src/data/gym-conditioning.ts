@@ -1,8 +1,8 @@
 import type { Pose, V } from './types'
 import {
   DB, KB, air, anchor, arc, arms, cs, ex, front, goblet, hands,
-  highPlank, legs, one, pair, planted, prayer, relax, reverse, seatSquat,
-  seated, sn, solve, squats, standing, toes, torso, type Extra
+  highPlank, hipHeight, legs, one, pair, planted, prayer, reverse, seatSquat,
+  seated, shoeHeight, sn, solve, squats, standing, toes, torso, type Extra
 } from './gym-rig'
 
 function interval(seconds:number,angle:number,opts:Extra={}):Extra {
@@ -101,23 +101,35 @@ const bear=alternate([0,.5,1].map((t):Pose=>{
   const h=.553
   const [a,e]=solve([.019+.131*t,-.563+.067*sn(180*t),.046],[.2,0,-1],.315,.27)
   const [b,f]=solve([-.019-.074*t,-.563,.046],[-.2,0,-1],.315,.27)
-  const [l,s]=solve([.044-.064*t,-h+.249,-.329],front)
-  const [r,u]=solve([-.044+.09*t,-h+.249+.056*sn(180*t),-.329],front)
+  const [l,s]=solve([ .078-.058*t,-h+.249,-.329],front)
+  const [r,u]=solve([-.078+.068*t,-h+.249+.056*sn(180*t),-.329],front)
   return {
     ...torso(85.4),arm:[a,b],elbow:[e,f],hand:pair([.053,-.073,1]),thigh:[l,r],shin:[s,u],
     foot:pair([.041,-.96,-.24]),offset:[.074*t,0,0]
   }
 }))
-const benchPlank=highPlank(.578,.225,.124,.53,{platform:.519})
-const stepBack:Pose[]=[{...standing(),...relax,offset:[0,0,-.141]}, ...[0,1].map((t):Pose=>{
-  const [a,e]=solve([.039,-.62,.21],toes(6))
-  const [b,f]=solve([-.039,-.62+.161*t,.21-.75*t],front)
-  const [p,q]=solve([.025,-.452,.271],[.58,0,-1],.315,.27)
-  return {
-    ...torso(57),thigh:[a,b],shin:[e,f],foot:[toes(2),toes(-2,105*t)],
-    arm:pair(p),elbow:pair(q),hand:pair([.09,-.07,1]),offset:[0,0,-.351]
+function benchTransition(left:number,right:number):Pose {
+  const pitch=57-4*left,z=-.351+.17*left,y=.71+.061*left
+  const foot=(t:number,side:number)=>{
+    const step=shoeHeight(104*t)-.09+.072*sn(180*t)
+    return solve([side*.039,.09+step-y,-.141-.698*t-z],toes(side*6))
   }
-}),benchPlank]
+  const [a,e]=foot(left,1),[b,f]=foot(right,-1)
+  const [p,q]=solve([.025,.553-y-.55*cs(pitch),.381-z-.55*sn(pitch)],[.58,0,-1],.315,.27)
+  return hipHeight({
+    ...torso(pitch),thigh:[a,b],shin:[e,f],foot:[toes(2,104*left),toes(-2,104*right)],
+    arm:pair(p),elbow:pair(q),hand:pair([.09,-.07,1]),offset:[0,0,z]
+  },y)
+}
+const inclineEntry=[0,.2,.4,.6,.8].map((t):Pose=>{
+  const [leg,shin]=solve([.039,-.889+.269*t,.21*t],toes(6))
+  const [arm,fore]=solve([.025,-.571+.119*t,.034+.237*t],[.58,0,-1],.315,.27)
+  return {...torso(57*t),...legs(leg,shin,toes(2)),...arms(arm,fore,arc(9+77*t,4)),offset:[0,0,-.141-.21*t]}
+})
+const stepBack:Pose[]=[
+  ...inclineEntry,...Array.from({length:9},(_,i)=>benchTransition(0,i/8)),
+  ...Array.from({length:8},(_,i)=>benchTransition((i+1)/8,1))
+]
 const carryArms=arms([.19,-1,.021],[.063,-1,.041])
 const frontHold=arms([.27,-1,.51],[-.36,.91,.16])
 function gait(deg:number,style:'walk'|'farm'|'suitcase'|'goblet'|'rack'|'offset'|'push'|'drag'):Pose {

@@ -12,7 +12,7 @@ const folded=(x:number,z:number,turn=0):Leg=>target([x,-.013,z],up,toes(turn))
 const bent=folded(.036,.637)
 const straight=long()
 const shinReach=reach(m=>add(m.knee,[.011*m.sign,.086,.164]))
-const floorBack=reach(m=>[.241*m.sign,-.059,-.211],m=>[m.sign*.41,-.47,-1],back,.27)
+const floorBack=reach(m=>[.241*m.sign,-.038,-.246],m=>[m.sign*.41,-.47,-1],back,.27)
 const rug=reach(m=>[.203*m.sign,-.067,.318],m=>[m.sign,-.2,-1],front,.27)
 const grasp=reach(m=>[.057*m.sign,.047,.448])
 const breast=reach(m=>add(m.sign===1?m.knee:m.otherKnee,[.055*m.sign,.021,.051]))
@@ -31,7 +31,7 @@ sit('butterfly','Butterfly stretch',still,A,[G,O],1,1,30,false,13,
   [both(butterfly(.89),2,grasp),both(butterfly(.41),8,grasp)],
   'Sit tall with the soles of the feet touching. Rest your hands loosely around the ankles and allow both knees to open.',
   'Let the thighs relax outward under their own weight. Stay long through the spine as you settle into a mild inner-thigh stretch.',
-  'Avoid pressing or bouncing the knees down. Stop if your knees rather than your inner thighs feel strained.',
+  'Avoid pressing or bouncing the knees down. Come out of the stretch if either knee feels strained.',
   'Move the feet farther from the hips or support the thighs on cushions.',
   {aliases:['Bound angle pose','Cobbler pose','Baddha konasana','Seated groin stretch']})
 
@@ -131,7 +131,7 @@ low('shin-box','90/90 hip stretch',still,[G,O],A,2,2,30,true,29,
   'Sit higher on a folded towel or bring the front heel closer.',
   {aliases:['90 90 hip stretch','90-90','Shin box stretch','Shinbox','90/90 external rotation stretch']})
 
-low('shin-box-rear','90/90 rear hip rotation stretch',still,[O,G],I,2,4,25,true,8,
+low('shin-box-rear','90/90 rear hip rotation stretch',still,[O,G],I,2,4,25,true,41,
   frames([0,1],q=>pose(flip(trail()),flip(lead()),bend(-6,4+19*q,-9+7*q),[hips,floorBack])),
   'Set the working leg to the side and slightly behind you with the knee bent. Fold the other leg in front and support yourself with a hand.',
   'Stay tall as you turn your chest a little toward the rear thigh. Allow a light pull deep in the rear hip, then pause.',
@@ -155,7 +155,7 @@ low('shin-box-no-hands','Hands-free shin box transitions',mobile,[O,G,A],W,3,4,3
   'Perform supported 90/90 switches with both hands behind you.',
   {aliases:['Unsupported 90/90 transitions']})
 
-low('shin-box-lift','90/90 rear foot lift',mobile,[O,G],A,3,5,20,true,19,
+low('shin-box-lift','90/90 rear foot lift',mobile,[O,G],A,3,5,20,true,49,
   frames([0,.09,.18],t=>pose(flip(trail(t)),flip(lead()),bend(-8,-11,-7),[hips,floorBack])),
   'In a comfortable shin box, let the working thigh angle out to the side. Rest the other leg in front and support your weight with one hand.',
   'Keep the rear knee softly down. Rotate from the rear hip until the rear ankle feels light or lifts just a little, then lower it.',
@@ -171,7 +171,7 @@ low('shin-box-front','90/90 front foot lift',mobile,[G,O],I,3,5,20,true,29,
   'Touch the floor with a hand and simply make the front foot light.',
   {aliases:['Shinbox front leg lift-off','90/90 external rotation lift offs']})
 
-low('shin-box-knee','90/90 rear knee opening',mobile,[O,G],I,2,4,25,true,12,
+low('shin-box-knee','90/90 rear knee opening',mobile,[O,G],I,2,4,25,true,37,
   frames([0,.5,1],t=>pose(target([.54,-.01,-.244],[1,.09+.59*t,.95],toes(72,10)),flip(lead()),bend(-9,-12,-6),[hips,floorBack])),
   'Sit with the working leg folded behind and one hand supporting you near the front hip. Let both feet rest loosely.',
   'Open the rear knee toward the ceiling a small way while letting the foot pivot. Lower the thigh gently and repeat.',

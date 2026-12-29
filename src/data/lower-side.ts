@@ -1,6 +1,6 @@
 import type {Exercise, V} from './types'
 import {A, C, F, G, H, I, O, Q, S, catalog, facedown, flow, mobile, release, sideways, still} from './lower-catalog'
-import {add, arc, bend, both, cos, down, flip, frames, front, hips, leg, orient, pose, prone, reach, sin, target, toes, up} from './lower-rig'
+import {add, arc, bend, both, cos, down, flip, frames, front, hips, instepOnFloor, leg, orient, pose, prone, reach, restingFoot, restingShin, sin, target, toes, up} from './lower-rig'
 import type {Leg} from './lower-rig'
 
 export const side:Exercise[]=[]
@@ -31,13 +31,14 @@ lateral('side-knee-hug','Side-lying knee hug',still,[G,I],H,1,4,25,true,22,
   'Rest the top hand on the thigh and allow a smaller knee bend.',
   {aliases:['Side lying glute stretch']})
 
-lateral('reverse-clam','Reverse clam hip rotation',mobile,[O,G],A,1,4,25,true,-14,
-  frames([0,15,32],a=>onSide([[-.20,-.74,.65],[sin(a)-.107,-.808*cos(a),-.59*cos(a)],toes(0,-37)],bottom,hips)),
-  'Lie on your side with your head on your lower arm. Bring both knees a little forward, bent and stacked, and lay the top hand on your hip.',
-  'Keep the knees together. Allow the top heel to float upward by gently turning the thigh inward, then lower the foot.',
-  'Stop before the pelvis tips toward the floor. Slow down or stop for any twisting sensation in the knee.',
-  'Begin by making the top ankle feel light, without trying to lift it far.',
-  {aliases:['Reverse clamshell','Side lying internal rotation']})
+lateral('reverse-clam','Clam rotation switches',mobile,[O,G],A,1,4,30,true,-14,
+  [onSide(target([-.143,-.69,.035],[.68,.12,.87],toes(0,-37)),bottom,hips),
+   ...frames([0,14,26],a=>onSide([[-.20,-.74,.65],[sin(a)-.107,-.808*cos(a),-.59*cos(a)],toes(0,-37)],bottom,hips))],
+  'Lie on your side with your head on the lower arm. Stack the bent knees a little in front of you and rest your upper hand on your hip.',
+  'Keep the heels together as the upper knee opens. Close the knees softly, then leave them together as the top heel rises. Alternate the two arcs.',
+  'Keep the pelvis still. Pause at the stacked position before changing direction. Stop for twisting pressure at the knee.',
+  'Make both movements tiny, alternating between a light knee and a light foot.',
+  {aliases:['Clam to reverse clam','Side lying hip rotation switches']})
 
 lateral('side-kick','Pilates front and back kick',flow,[H,I],G,2,3,30,true,-9,
   frames([-8,16,46,66],a=>onSide(leg(a,10,0,a-18,6))),
@@ -74,9 +75,12 @@ lateral('side-hamstring','Side-lying hamstring extension',mobile,H,[I,C],2,4,25,
 
 // In prone rest, the forehead is supported on folded hands, leaving the airway clear.
 const padded:ReturnType<typeof reach>=({sign})=>[[.78*sign,.44,.183],[-.96*sign,.32,.003],[-sign,.04,0]]
-const rest=leg(4,17,0,-63)
-const face={neck:[0,1,-.32] as V,gaze:[0,0,1] as V}
-const downRest=(l:Leg,r:Leg=rest,arm=padded)=>prone(l,r,[arm,padded],face)
+const rest=leg(5.5,3.8,0,-76.2)
+const face={curve:-.041,neck:[0,1,-.32] as V,gaze:[0,0,1] as V}
+const downRest=(l:Leg,r:Leg=rest,arm=padded)=>{
+  const p=prone(l,r,[arm,padded],face)
+  return l===rest||r===rest?instepOnFloor(p):p
+}
 
 faceDown('prone-quad','Prone quad stretch with strap',still,Q,I,2,3,25,true,67,
   frames([103,126],q=>downRest(leg(4,q,0,-q+4),rest,reach([.292,.017,-.16],[.73,-1,0]))),
@@ -103,7 +107,7 @@ faceDown('prone-wiper','Prone hip windshield wiper',mobile,[O,G],A,1,4,30,true,1
   {aliases:['Prone hip internal and external rotation','Prone lower leg fan']})
 
 faceDown('prone-frog-slide','Prone half-frog heel slide',mobile,[A,I],O,2,4,25,true,49,
-  frames([0,.5,1],p=>downRest([[sin(52*p),-cos(52*p),.071],[-.13*p,-1,-.21],toes(0,-62)])),
+  frames([0,.5,1],p=>downRest([[sin(52*p),-cos(52*p),.083],[-.13*p,-1,.026],toes(0,-76)])),
   'Lie on your front with legs long and forehead supported on folded hands. Keep the nose clear and both hip bones heavy.',
   'Let one knee bend and move out to the side, tracing the floor. Pause at a gentle inner-thigh stretch and slide it back to center.',
   'Keep the foot loose and the pelvis level. Do not drag a stuck knee across the surface or force it toward the elbow.',
@@ -123,7 +127,7 @@ faceDown('prone-soles','Prone butterfly opening',still,[A,O],G,2,5,20,false,149,
   {aliases:['Prone diamond stretch','Prone frog feet together']})
 
 const roll=catalog(side,'seated',['feet','hands','hips','thighs','shins'],['roller'])
-const propHands=(h:number,z:number)=>reach(m=>[m.sign*.302,-h+.039,z],
+const propHands=(h:number,z:number)=>reach(m=>[m.sign*.302,-h+.058,z],
   m=>[m.sign*.41,-.13,-1],[0,0,-1],.272)
 const rollerSeat=(z:number)=>pose(target([0,-.017,.827],[0,1,0],toes(0,49)),target([0,-.017,.427-z]),-31,propHands(.107,-.514-z),{offset:[0,0,z]})
 
@@ -152,14 +156,14 @@ roll('roller-glutes','Supported glute roll',release,G,H,2,3,35,false,52,
   'Practice a small seated weight shift on a cushioned chair instead.',
   {support:'hip',aliases:['Glute foam rolling']})
 
-const forearms:ReturnType<typeof reach>=()=>[[.012,-1,-.078],[0,-.036,1],[0,-.042,1]]
+const forearms:ReturnType<typeof reach>=()=>[[.012,-1,-.078],[0,.009,1],[0,.028,1]]
 const rollingSupport=['feet','hands','forearms','elbows','knees','shins','hips','thighs','abdomen'] as const
 const longProne:Leg=[[0,-.114,-1],[0,.042,-1],[0,-.48,-1]]
-const restingKnee:Leg=[[0,-.418,-1],[0,.104,-1],[0,-.103,-1]]
+const restingKnee:Leg=[[0,-.418,-1],restingShin,restingFoot]
 
 roll('roller-quad','Forearm-supported quad roll',release,Q,I,2,2,30,true,57,
-  frames([-.052,0,.052],z=>pose(longProne,restingKnee,77,()=>[[.012,-1,-.08-z/.315],[0,-.036,1],[0,-.042,1]],
-    {offset:[0,0,z],neck:[0,.16,1]})),
+  frames([-.052,0,.052],z=>pose(longProne,restingKnee,77,()=>[[.012,-1,-.08-z/.315],[0,.009,1],[0,.028,1]],
+    {offset:[0,-.078,z],neck:[0,.16,1]})),
   'Start on hands and knees with a short foam roller under one mid-thigh. Lower onto both forearms with the other knee down for support.',
   'Press lightly through the forearms and supporting knee to shift forward and back over a small section of thigh. Keep the pressure gentle.',
   'Keep the roller away from the kneecap and the hip crease. Stop for pain or loss of control through the lower back.',
@@ -168,8 +172,8 @@ roll('roller-quad','Forearm-supported quad roll',release,Q,I,2,2,30,true,57,
 
 roll('roller-adductor','Inner-thigh foam roll',release,A,I,2,4,30,true,34,
   frames([-.039,0,.039],x=>pose([[.881,.228,-.428],[0,-.125,-1],[0,-.34,-1]],
-    [[-.074,-.134,-1],[0,.104,-1],[0,-.13,-1]],65,forearms,
-    {offset:[x,0,0],neck:[0,.23,1]})),
+    [[-.074,-.134,-1],restingShin,restingFoot],65,forearms,
+    {offset:[x,-.073,0],neck:[0,.23,1]})),
   'Rest on your forearms facing the floor. Keep one leg long and open the other bent knee out to the side. Place a soft roller lengthwise under the inner mid-thigh.',
   'Take most of your weight through your forearms and the opposite leg. Drift gently side to side a few inches over the roller.',
   'Stop well before the groin or inside of the knee. Avoid pressure on tender areas, and stop if you feel tingling or sharpness.',

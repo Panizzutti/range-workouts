@@ -60,8 +60,8 @@ const bandRaise=[6,44,77].map(a=>({
   ...standing(.155,4),...raise(a,68,4)
 }))
 const folded=planted(.174,.735,.305,8)
-const reverseFly=[-6,32,74].map(a=>({
-  ...folded,...torso(61),...arms([sn(a),-cs(a),-.19], [sn(a-12),-cs(a-12),.049])
+const reverseFly=[1,32,74].map(a=>({
+  ...folded,...torso(61),...arms([sn(a),-cs(a),.04], [sn(a-7),-cs(a-7),.228])
 }))
 const pecRear=[0,.5,1].map(t=>({
   ...chairLegs,...torso(5),
@@ -69,7 +69,7 @@ const pecRear=[0,.5,1].map(t=>({
 }))
 const cableRear=[0,.5,1].map(t=>({
   ...standing(.18,8),...torso(4),
-  ...arms(arc(80,-7+86*t),arc(84,-27+94*t))
+  ...arms(arc(80,-2+81*t),arc(84,-20+87*t))
 }))
 const benchProne:Pose=seatedAt({...legs([.193,-1,-1.11],[.16,-1,-.42],toes(5,24)),...torso(61)},.667)
 const raiseY=[0,.5,1].map(t=>({

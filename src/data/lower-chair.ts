@@ -1,6 +1,6 @@
 import type {Exercise} from './types'
-import {A, B, C, F, G, H, I, O, Q, S, W, catalog, flow, foot, mobile, release, still} from './lower-catalog'
-import {add, arc, bend, both, brace, chair, chairLeg, cos, crossLeg, down, frames, front, heelOut, hips, holdChair, hug, leg, plant, reach, sin, target, toes} from './lower-rig'
+import {A, B, C, F, G, H, I, O, Q, S, W, X, catalog, flow, foot, mobile, release, still} from './lower-catalog'
+import {add, arc, bend, both, brace, chair, chairLeg, cos, crossLeg, down, frames, front, heelOut, hips, holdChair, hug, leg, plant, pose, reach, sin, target, toes} from './lower-rig'
 import type {Leg} from './lower-rig'
 
 export const seatedChair:Exercise[]=[]
@@ -100,7 +100,7 @@ addChair('chair-hip-rotation','Seated hip rotation',mobile,[G,O],A,1,3,30,true,6
   frames([-18,0,26],q=>chair(turned(q),wide(-22),0,brace)),
   'Sit near the front of a chair with a small gap between the knees. Let the working foot hover just above the ground.',
   'Keep the thigh supported in one place. Arc the foot gently outward, then inward, letting the thigh rotate at the hip.',
-  'Keep the thigh heavy rather than lifting the knee. Stop if the knee itself feels twisted.',
+  'Keep the thigh resting on the chair. Stop if the knee itself feels twisted.',
   'Rest the heel on a smooth surface and move only an inch.',
   {aliases:['Chair windshield wiper','Seated hip IR and ER']})
 
@@ -129,13 +129,15 @@ addChair('chair-tailor','Chair heel-to-shin stretch',still,[A,G],O,1,4,20,true,2
   'Keep both feet touching the ground and turn one thigh outward slightly.',
   {aliases:['Low seated butterfly']})
 
-addChair('chair-march','Seated marching',flow,[I,G],W,1,1,30,false,38,
-  [chair(bentLeg(19),chairLeg,0,holdChair),chair(chairLeg,chairLeg,0,holdChair),chair(chairLeg,bentLeg(19),0,holdChair)],
-  'Sit on a firm chair with both feet flat and your hands resting on its edges.',
-  'Lift one thigh a few inches, set the foot down quietly and alternate. Keep the bent knee over the foot as you march.',
-  'Avoid leaning back to lift the legs. Stay below a pinch in the hip crease.',
-  'Lift only one heel at a time.',
-  {aliases:['Chair march','Seated knee lifts']})
+const tapOpposite=reach(m=>add(m.otherKnee,[.01*m.sign,.068,-.084]),m=>[.57*m.sign,-1,-.28])
+addChair('chair-march','Seated cross-crawl march',flow,[I,G],[W,X],1,3,30,false,24,
+  [chair(bentLeg(18),chairLeg,bend(4,12),[holdChair,tapOpposite]),chair(chairLeg,chairLeg,0,brace),
+   chair(chairLeg,bentLeg(18),bend(4,-12),[tapOpposite,holdChair])],
+  'Sit tall on a firm chair with both feet flat. Rest your hands lightly on your thighs.',
+  'Lift one thigh a few inches and touch it with the opposite palm. Return to center and repeat on the other side at a walking pace.',
+  'Stay balanced on both sitting bones. Keep the turn small and stop short of any pinch in the hip crease.',
+  'Lift one heel at a time as the opposite hand taps the thigh.',
+  {aliases:['Seated cross crawl','Chair cross-body knee taps']})
 
 addChair('chair-hamstring-glide','Seated active knee extension',mobile,[H,Q],C,1,2,25,true,66,
   frames([89,58,22],k=>chair(leg(90,k,0,85-k),chairLeg,2,brace)),
@@ -218,7 +220,7 @@ addChair('chair-ankle-fan','Seated heel sweeps',mobile,[F,C],S,1,5,25,true,7,
   {aliases:['Forefoot pivots','Heel windshield wipers']})
 
 addChair('seated-shin','Seated shin stretch',still,[S,F],Q,1,2,20,true,74,
-  frames([0,1],q=>chair(plant(.282,.251-.108*q,.075,0,-69-12*q),chairLeg,1,holdChair)),
+  frames([0,1],q=>pose(plant(.324,.242-.082*q,.075,0,-87-10*q),chairLeg,1,holdChair,{offset:[0,-.05,0]})),
   'Sit at the front edge of a stable chair. Slide one foot gently back beneath you, resting the top of the shoe lightly down.',
   'Point your ankle a little more until the front of the lower leg feels long. Let the other foot carry the pressure.',
   'Keep weight off the toes and stop if your ankle feels compressed.',
@@ -273,7 +275,7 @@ addChair('chair-hamstring-ball','Seated hamstring ball release',release,H,G,1,4,
   'Substitute a rolled towel to spread the pressure.',
   {gear:['chair','ball'],support:'thigh',aliases:['Seated posterior thigh massage']})
 
-addChair('chair-glute-ball','Seated glute release',release,G,O,1,4,25,true,28,
+addChair('chair-glute-ball','Seated glute release',release,G,O,1,4,25,true,72,
   frames([0,1],q=>chair(wide(12+16*q),chairLeg,bend(5,0,-7+4*q),holdChair)),
   'Sit on a firm chair with a soft massage ball under the fleshy outer part of one buttock. Keep weight mostly on the other side.',
   'Move the working knee outward a few inches and back. Keep the ball still and pressure gentle as the hip turns.',
@@ -282,7 +284,7 @@ addChair('chair-glute-ball','Seated glute release',release,G,O,1,4,25,true,28,
   {gear:['chair','ball'],support:'hip'})
 
 addChair('chair-clams','Seated banded hip opening',mobile,[O,G],A,1,3,25,false,13,
-  frames([0,.5,1],q=>both(plant(.445,.439,.132,15+17*q),9,hips,{pelvis:[1,0,0]})),
+  frames([0,.5,1],q=>both(target([.132,-.445,.439],toes(15+17*q),toes(16)),9,hips,{pelvis:[1,0,0]})),
   'Place a light loop around your thighs above the knees. Sit on a firm chair and rest the feet a little wider than hip-width.',
   'Open the knees gently against the band and let them return to the line of the feet. Pause with the pelvis level.',
   'Avoid leaning backward or rolling the feet onto their outer edges. Choose very light resistance.',

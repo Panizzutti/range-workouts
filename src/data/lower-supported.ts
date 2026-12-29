@@ -1,6 +1,6 @@
 import type {Exercise} from './types'
 import {A,B,C,F,G,H,I,O,Q,S,W,X,catalog,flow,foot,mobile,release,still} from './lower-catalog'
-import {bentArm, add, bend, both, brace, cos, crossLeg, down, forward, frames, hips, leg, open, plant, pose, prayer, reach, sin, stand, toes, up} from './lower-rig'
+import {bentArm, add, bend, both, brace, cos, crossLeg, down, forward, frames, hips, leg, open, plant, pose, prayer, reach, sin, stand, target, toes, up} from './lower-rig'
 
 export const supported:Exercise[]=[]
 const wall=catalog(supported,'standing',foot,['wall'])
@@ -95,15 +95,16 @@ wall('wall-quad','Wall-supported quad stretch',still,Q,[I,G],1,1,25,true,58,
   'Support your balance at the wall and bend the knee without grabbing the foot.',
   {aliases:['Wall quad pull','Wall quadriceps stretch']})
 
-wall('wall-hip-drive','Wall hip drive',flow,[I,G],C,2,3,25,true,59,
+wall('wall-hip-drive','Wall-supported sprinter cycle',flow,[I,G],[H,C],2,4,30,true,64,
   [pose(plant(.837,-.274),plant(.837,.04),16,palms(.688)),
-   pose(leg(25,65,0,-31),plant(.848,-.058),16,palms(.59),{offset:[0,0,.098]}),
+   pose(leg(-3,61,0,-64),plant(.844,-.008),16,palms(.64),{offset:[0,0,.048]}),
+   pose(leg(42,104,0,-56),plant(.848,-.058),16,palms(.59),{offset:[0,0,.098]}),
    pose(leg(84,101,0,-18),plant(.859,-.114),16,palms(.534),{offset:[0,0,.154]})],
   'Brace gently against the wall with both hands. Set one foot a half step behind and lean forward as a unit.',
-  'Move the rear knee forward and up while the other leg lengthens. Pause briefly, then place the working foot back down.',
-  'Use a slow marching action. Avoid pushing hard off the rear toes or allowing the knee to hit the wall.',
+  'Fold the back heel toward the seat, carry the bent knee forward and let the toes rise toward the shin. Trace this curved path back slowly.',
+  'Keep the supporting sole grounded. Give the moving knee and foot plenty of clearance from the wall.',
   'Start with the feet together and lift the knee only a few inches.',
-  {aliases:['Wall march','Wall knee drive']})
+  {aliases:['Wall leg cycling','Wall drill heel recovery']})
 
 wall('wall-abductor','Wall glute stretch',still,[O,G],X,1,3,25,true,-24,
   frames([0,1],t=>pose(plant(.846-.012*t,-.102,-.043-.116*t,1),plant(.846-.012*t,.117,-.131-.116*t),bend(0,0,-13*t),
@@ -134,7 +135,7 @@ wall('wall-ballet-brush','Tendu brush',flow,[F,S],I,2,5,25,true,48,
 chair('chair-squat-pry','Chair-supported squat shifts',mobile,[A,G],C,2,3,30,false,27,
   frames([-.107,0,.107],x=>pose(plant(.595,.168,.233-x,29),plant(.595,.168,-.233-x,-29),23,
     reach(m=>[m.sign*.183-x,.257,.665],m=>[m.sign,-.8,0],down,.29),{offset:[x,0,0]})),
-  'Face the back of a sturdy chair secured against a wall. Set your feet a little wider than the hips and rest both hands on the backrest.',
+  'Use a sturdy chair fixed securely on a nonslip surface. A wall behind the seat is optional. Stand a little wider than hip width and rest both hands on the backrest.',
   'Sit into a comfortable partial squat. Move the pelvis slightly from side to side to explore each hip, keeping the heels heavy.',
   'Use the chair for light balance only. Avoid pulling it toward you or dropping into a deep squat.',
   'Stay higher and shift barely past center.',
@@ -260,7 +261,7 @@ step('step-glide','Step ankle mobilization',mobile,[C,F],G,1,3,25,true,67,
   {...top,aliases:['Elevated ankle dorsiflexion']})
 
 step('step-knee-fan','Elevated ankle clock',mobile,[C,F],A,2,5,30,true,43,
-  frames([-4,7,18],q=>pose(plant(.647,.267,.036,q),plant(.843,-.218),17,[brace,hips])),
+  frames([-4,7,18],q=>pose(target([.036,-.647,.267],toes(q),toes(7)),plant(.843,-.218),17,[brace,hips])),
   'Place a foot on a low step and shift forward slightly. Keep the entire front shoe on the step.',
   'Trace a small fan above the foot with your front knee. Move from just inside the middle toes to just outside them, then back.',
   'Use only a few degrees of movement. Keep the heel and both edges of the forefoot in contact.',
@@ -329,7 +330,7 @@ more('band-knee-drive','Loop-band marching stretch',flow,[I,G],W,2,4,25,true,45,
   {gear:['band'],support:'thigh',aliases:['Banded hip flexor march']})
 
 more('band-squat-turnout','Banded squat hip opener',mobile,[O,A],G,2,4,30,false,6,
-  frames([0,.6,1],q=>both(plant(.639,.172,.158,11+14*q),21,prayer)),
+  frames([0,.6,1],q=>both(target([.158,-.639,.172],toes(11+14*q),toes(17)),21,prayer)),
   'Put a light loop above both knees. Stand, angle your feet out slightly, then settle into a comfortable partial squat.',
   'Keep both soles planted. Let the knees ease slightly apart against the band and return over the center of the shoes.',
   'Use a narrow range. Avoid rolling onto the outside edges of your feet or letting the knees cave inward.',
@@ -344,7 +345,7 @@ more('arch-ball','Standing foot roll',release,F,C,1,2,30,true,49,
   'Sit in a chair to reduce the load on the ball.',
   {gear:['ball'],support:'foot',aliases:['Plantar fascia ball roll','Foot massage ball']})
 
-more('glute-wall-ball','Glute ball release at wall',release,G,O,1,3,30,true,45,
+more('glute-wall-ball','Glute ball release at wall',release,G,O,1,3,30,true,126,
   frames([0,.5,1],t=>pose(plant(.804-.084*t,.184,.023,6),plant(.804-.084*t,.21,-.073,-8),4,hips)),
   'Place a soft massage ball between the fleshy upper outer buttock and a sturdy wall. Step both feet slightly forward.',
   'Bend and straighten the knees a few inches, letting the ball travel slowly through the muscle. Keep most weight on your feet.',

@@ -5,7 +5,7 @@ import {
 } from './upper-poses'
 import type { Pose, V } from './types'
 
-const underElbow: Limb = reach([-.05,-.094,.26],[-.83,-1,.65],[.42,.97,-.12],-1)
+const supportBelow = (p:V):Limb => reach(p,[-.76,-1,.23],[.85,.31,-.23],-1)
 const crossMid:Limb = [[-.54,-.22,.93],[-.97,.1,.31]]
 const crossEnd:Limb = [[-.74,-.08,.76],[-1,.09,.04]]
 const wing:Limb = [[.2,-1,-.38],[-.66,-.41,-.56],[-.78,.53,-.25]]
@@ -35,6 +35,11 @@ const scapulaPress=(h:number,z:number)=>{
 }
 const wallAngel = (a:number,b:number) => arms([[1,a,.08],[b,1,.06]])
 const radius = (v:V) => arms([v,[v[0],v[1],v[2]+.05]],restR)
+const seatedRear=(turn:number,v:Limb) => {
+ const p=chair({},4,0,turn)
+ const lifted=body(arms(v,restR),4,0,turn)
+ return {...p,...arms([lifted.arm![0],lifted.elbow![0]],plantedReach(p,[-.14,.637,.225],[-.64,-1,-.74],front,-1))}
+}
 const seatBlade = (h:number,arms:Pose) => chair(arms,h)
 const shoulderDrop = (dir:V) => ({...body({},57),...arms([dir],[ [0,-1,.2],[0,-1,.42],front]),thigh:pair([.05,-1,.18]),shin:pair([.04,-1,-.22])})
 const tableL = (h:number,z:number) => {
@@ -44,7 +49,7 @@ const tableL = (h:number,z:number) => {
 
 export const shoulderExercises = [
   e('cross-body','Cross-body shoulder stretch','shoulders',['upper back','triceps'],
-    [arms(crossMid,underElbow),arms(crossEnd,underElbow)],
+    [arms(crossMid,supportBelow([-.002,-.154,.258])),arms(crossEnd,supportBelow([-.018,-.111,.199]))],
     'Bring the working arm across your chest just below shoulder height. Support the upper arm from underneath with your other arm.',
     'Guide the upper arm a little closer to the chest. Keep the shoulder away from your ear and feel the back of it lengthen.',
     'Avoid pressing on the elbow joint. Stop if the top or front of the shoulder pinches.',
@@ -84,7 +89,7 @@ export const shoulderExercises = [
     'Float the elbows back toward your sides as the shoulder blades slide toward each other. Then reach beyond the fingertips to broaden your back.',
     'Avoid pulling the elbows far behind the ribs or thrusting your chin forward.',
     'Keep the elbows low and work through only half the distance.',
-    {...flow,angle:57,rarity:2,breathe:'Inhale as the chest opens. Breathe out during the forward reach.'}),
+    {...flow,angle:57,rarity:2,breathe:'Inhale as the chest opens. Breathe out during the forward reach.',aliases:['Scapular reach and squeeze']}),
   e('small-circles','Small arm circles','shoulders',['traps','upper back'],
     [roll(0),roll(Math.PI/2),roll(Math.PI),roll(Math.PI*1.5),roll(2*Math.PI)],
     'Lift both arms out a little ahead of your sides, palms facing down and elbows unlocked.',
@@ -127,9 +132,9 @@ export const shoulderExercises = [
     'Lift both arms along the V with thumbs up, pausing just above shoulder level if comfortable. Float the arms back down.',
     'Stay in front of your shoulder line. Stop for a catch, a shrug or a pinch.',
     'Keep the arc below shoulder height and soften the elbows.',
-    {...flow,angle:16,rarity:3}),
+    {...flow,angle:16,rarity:3,aliases:['Scapular plane elevation']}),
   e('diagonal-lift','Diagonal pocket-to-sky sweep','shoulders',['upper back','obliques'],
-    [diagonal([-.48,-.78,.35],[-.68,-.46,.51]),diagonal([0,-.1,1]),diagonal([.83,.77,.31])],
+    [diagonal([-.42,-.78,.59],[-.68,-.46,.51]),diagonal([0,-.1,1]),diagonal([.83,.77,.31])],
     'Stand with feet a little wider than hips. Bring one hand toward the opposite front pocket, thumb angled toward the thigh.',
     'Sweep the arm diagonally across and up, gradually turning your thumb upward. Follow the same path down with your ribs quiet.',
     'Keep space between shoulder and ear. Skip the high part if it causes pinching.',
@@ -148,7 +153,7 @@ export const shoulderExercises = [
     'Fan the hands outward, moving at the shoulders. Slowly bring them back toward the front of your belly.',
     'Keep the elbows near your sides without squeezing the ribs. Stop before the front of the shoulder pulls sharply.',
     'Use a smaller arc and return only to straight ahead.',
-    {...flow,angle:27,rarity:2,aliases:['Active external rotation','No money drill']}),
+    {...flow,angle:27,rarity:2,aliases:['Active external rotation','Unbanded no money drill']}),
   e('cactus-rotations','Cactus arm rotations','shoulders',['chest','upper back'],
     [fromGoal(13),fromGoal(79),fromGoal(121)],
     'Bring the elbows wide and a little below shoulder level. Bend them so the hands point up and slightly forward.',
@@ -163,7 +168,7 @@ export const shoulderExercises = [
     'Rotate the arms in opposite directions, as if trading the positions of your hands. Keep the shoulders comfortable and the torso quiet.',
     'Move slowly. Do not rotate farther by thrusting your chest forward.',
     'Bring the elbows closer to the waist or work one shoulder at a time.',
-    {...flow,angle:33,level:2,rarity:4,seconds:25}),
+    {...flow,angle:33,level:2,rarity:4,seconds:25,aliases:['Reciprocal shoulder rotation']}),
   e('handover','Alternating shoulder handover','shoulders',['triceps','upper back'],
     [arms([[.25,.84,.42],[-.38,-.22,-1],[0,-1,-.1]],[[ -.33,-.91,-.22],[.72,-.4,-.54]]),
      arms([[1,-.23,.19],[1,-.47,.1]]),
@@ -179,35 +184,37 @@ export const shoulderExercises = [
     'Trace a small clock face with the elbow while keeping your hand high. Let the upper arm circle in its socket without moving the chest.',
     'Keep the top of the circle below any painful range and use a relaxed fist.',
     'Lower the clock to belly height and make it smaller.',
-    {...one,...flow,angle:39,rarity:4,seconds:25}),
+    {...one,...flow,angle:39,rarity:4,seconds:25,aliases:['Bent elbow shoulder circles']}),
   e('alternating-overhead','Alternating high reaches',['shoulders','lats'],'traps',
     [arms([[.21,1,.18]],[[-.19,.67,.91]]),arms([[.19,.68,.9]],[[-.21,1,.18]])],
     'Bring both hands above eye level, palms inward. Keep the head centered and both heels down.',
     'Reach a little higher with one arm while the other lowers a short way in front. Alternate with an easy rhythm.',
     'Keep the reach light and avoid tilting the low back as an arm goes up.',
     'Reach toward a high shelf rather than overhead.',
-    {...bothFlow,angle:40,rarity:2,seconds:25}),
+    {...bothFlow,angle:40,rarity:2,seconds:25,aliases:['Alternating overhead arm raises']}),
   e('elbow-fan','Elbow open and close',['shoulders','chest'],'upper back',
-    [elbows([-.48,-.36,1]),elbows([.87,-.3,.45])],
+    [arms(reach([.139,.105,.188],[-.38,-.58,1],[.42,-.24,-.85])),
+     arms(reach([.215,.096,.214],[.28,-.48,1],[-.042,-.16,-.97])),
+     arms(reach([.316,.106,.128],[1,-.32,.37],[-.66,-.28,-.43]))],
     'Bring your fingertips to the fronts of the shoulders. Let your elbows point forward and slightly down.',
     'Spread the elbows outward until the collarbones feel wide. Return them toward each other in front without squeezing them together.',
     'Leave the neck tall. Avoid using your hands to drag your shoulders back.',
     'Reduce the height and width of the elbows.',
-    {...flow,angle:7,rarity:2,breathe:'Inhale as the elbows part. Empty your lungs softly as they come forward.'}),
+    {...flow,angle:7,rarity:2,breathe:'Inhale as the elbows part. Empty your lungs softly as they come forward.',aliases:['Standing elbow butterfly']}),
   e('serve-tray','Serve-the-tray sweep',['shoulders','biceps'],'upper back',
     [arms([[.09,-1,.01],front]),arms([[.36,-.63,.93],[-.27,.24,1]]),arms([[1,-.32,.42],[.65,.21,.8]])],
     'Start with your elbows bent beside the waist and palms up as if balancing a tray.',
     'Offer the tray forward, then open your hands outward along a smooth arc. Retrace the arc and draw the hands back in.',
     'Stay below shoulder height and relax the fingers. Avoid lifting the front ribs.',
     'Keep the elbows bent throughout and work in front of your belly.',
-    {...flow,angle:28,rarity:4,seconds:30}),
+    {...flow,angle:28,rarity:4,seconds:30,aliases:['Palms-up shoulder sweep']}),
   e('windmill-reach','Standing reach and open',['shoulders','upper back'],'obliques',
     [thread(-22,[-.3,-.24,1]),thread(0,[0,0,1]),thread(25,[.85,.46,.39])],
     'Place one hand at your waist. Extend the other arm toward a point just beyond the opposite hip.',
     'Turn from the ribs and sweep your free arm out and up until your chest faces partly to the side. Reverse the motion slowly.',
     'Keep your pelvis quiet and the knees unlocked. Let the eyes look ahead if following the hand bothers your neck.',
     'Sweep at chest height only and reduce the turn.',
-    {...one,...flow,angle:28,rarity:3}),
+    {...one,...flow,angle:28,rarity:3,aliases:['Standing thoracic reach']}),
   e('scapular-tap','Seated blade glide','upper back',['shoulders','traps'],
     [seatBlade(4,arms([[.5,-.83,.13],[0,.1,1]])),seatBlade(1,arms([[.35,-.84,-.29],[0,.13,1]]))],
     'Sit on a chair with your feet flat. Let your bent elbows point gently out from the ribs and forearms forward.',
@@ -216,13 +223,12 @@ export const shoulderExercises = [
     'Rest both hands on the thighs and use a very small shoulder blade glide.',
     {...flow,...chairOpts,angle:135,rarity:2,aliases:['Shoulder blade squeezes']}),
   e('seated-shoulder-draw','Seated rear shoulder glide','shoulders','upper back',
-    [chair(arms([[.04,-.21,1],[-.27,.23,.95]],[[0,-1,.31],[.34,-.75,1]])),
-     chair(arms([[-.62,-.3,.8],[-1,.34,.2]],[ [0,-1,.31],[.34,-.75,1]]),5,0,-12)],
+    [seatedRear(0,[[.04,-.21,1],[-.27,.23,.95]]),seatedRear(-12,[[-.62,-.3,.8],[-1,.34,.2]])],
     'Sit with one hand resting on your thigh. Bring the other arm forward below shoulder height.',
     'Reach the free arm across your body while turning the upper chest slightly with it. Return to the front as the shoulder blade slides back.',
     'Keep both sitting bones heavy. Avoid pinching the working arm against the chest.',
     'Bend the reaching elbow and turn only a few degrees.',
-    {...one,...flow,...chairOpts,angle:28,rarity:3}),
+    {...one,...flow,...chairOpts,angle:28,rarity:3,aliases:['Chair cross-body shoulder reach']}),
 ]
 
 export const shoulderSupport = [
@@ -246,7 +252,7 @@ export const shoulderSupport = [
     'Draw a slow rising arc on the wall as far as comfortable. Retrace the curve and let the shoulder blade follow the hand.',
     'Keep the arm a little in front of the shoulder. Do not lean your weight on the hand.',
     'Draw a smaller arc between waist and chest height.',
-    {...one,...wallOpts,...flow,rarity:3,angle:32}),
+    {...one,...wallOpts,...flow,rarity:3,angle:32,aliases:['Lateral shoulder wall slides']}),
   e('wall-forearms','Forearm wall slide',['shoulders','upper back'],'lats',
     [arms([[0,-.44,1],[0,1,.04],up]),arms([[0,.32,1],[0,1,.04],up]),{...body({},6),...arms([[.1,.94,1],[.02,1,.06],up])}],
     'Face a wall with your forearms lightly resting against it, palms facing each other and elbows below the shoulders.',
@@ -268,7 +274,7 @@ export const shoulderSupport = [
     'Turn your breastbone slightly away from the supported arm. Pause where the front of the shoulder begins to lengthen.',
     'Do not pin the elbow or force your forearm backward. Step away for any sharp sensation.',
     'Set your elbow closer to your waist and use less turn.',
-    {...one,...wallOpts,support:'forearm',angle:28,rarity:3}),
+    {...one,...wallOpts,support:'forearm',angle:28,rarity:3,aliases:['Wall shoulder external rotation stretch']}),
   e('pendulum','Supported arm pendulum','shoulders','upper back',
     [shoulderDrop([0,-1,.2]),shoulderDrop([.19,-1,0]),shoulderDrop([0,-1,-.18]),shoulderDrop([-.15,-1,0]),shoulderDrop([0,-1,.2])],
     'Support one hand on a sturdy chair and hinge at the hips. Let the other arm hang loosely below the shoulder.',
@@ -282,7 +288,7 @@ export const shoulderSupport = [
     'Slide the towel forward as you hinge gently from the hips. Keep your weight on the chair. Slide back and sit tall again.',
     'Do not drop your head, force the shoulder higher or lean on a movable surface.',
     'Slide only a handspan and support more of the forearm.',
-    {...one,...chairOpts,...flow,gear:['chair','bench','towel'],angle:66,rarity:3}),
+    {...one,...chairOpts,...flow,gear:['chair','bench','towel'],angle:66,rarity:3,aliases:['Table slides','Seated shoulder flexion slide']}),
   e('tabletop-glide','Tabletop shoulder blade glide','upper back','shoulders',
     [groundedHands(quad({scapula:[0,.018,0],spine:[0,.072,1]})),
      groundedHands(quad({scapula:[0,-.018,0],spine:[0,.137,1],neck:[0,.03,1],gaze:[0,-1,.01]}))],
@@ -314,5 +320,5 @@ export const shoulderSupport = [
     'Guide the hands along a short arc over the forehead and toward the crown. Feel the arms lengthen while the ribs stay down. Return slowly.',
     'Stop before the low back changes shape. Keep your hands clear of the face.',
     'End the arc above your eyebrows and support one arm with the other.',
-    {...supineOpts,...flow,rarity:4,angle:55,seconds:25}),
+    {...supineOpts,...flow,rarity:4,angle:55,seconds:25,aliases:['Lying shoulder halo']}),
 ]

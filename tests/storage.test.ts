@@ -1,0 +1,47 @@
+import 'fake-indexeddb/auto'
+import { openDB } from 'idb'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { daily } from '../src/builder'
+import { blank, validateData } from '../src/model'
+import { pendingWrites, readData, StorageConflict, writeData } from '../src/persistence'
+import { begin } from '../src/session'
+const storage = new Map<string, string>()
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: {
+    setItem: (k: string, v: string) => storage.set(k, v),
+    getItem: (k: string) => storage.get(k) ?? null,
+  },
+})
+test('device writes remain ordered across rapid changes, including empty saves', async () => {
+  const initial = await readData()
+  assert.deepEqual(initial, blank())
+  await Promise.all([
+    writeData({ ...initial, saved: [daily] }),
+    writeData({ ...initial, stars: ['up-cross-body'] }),
+  ])
+  await pendingWrites()
+  const latest = await readData()
+  assert.deepEqual(latest.saved, [])
+  assert.deepEqual(latest.stars, ['up-cross-body'])
+})
+test('reopened in-flight workout is paused at last known activity and serializable', async () => {
+  const d = await readData()
+  const a = begin(daily, d.prefs, undefined, Date.now() - 40000)
+  localStorage.setItem('range-clock', a.id + '/0/' + (a.started + 5000))
+  await writeData({ ...d, session: a })
+  const restored = await readData()
+  assert.equal(restored.session?.pausedAt, a.started + 5000)
+  assert.equal(restored.session?.overrun, true)
+  assert.equal(restored.session?.logs.length, 0)
+  const roundTrip = validateData(JSON.parse(JSON.stringify(restored)))
+  assert.equal(roundTrip.session?.started, a.started)
+})
+test('stale tab cannot overwrite a more recent training profile', async () => {
+  const db = await openDB('range-v1', 1)
+  await db.put('profile', 'other-window', 'revision')
+  db.close()
+  await assert.rejects(writeData(blank()), StorageConflict)
+  assert.ok((await readData()).session)
+})

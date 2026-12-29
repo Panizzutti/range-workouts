@@ -1,6 +1,6 @@
 import type { Pose, V } from './types'
 import {
-  air, arc, arms, band, cable, chairLegs, cs, down, ex, front, hips, legs, machine,
+  air, anchor, arc, arms, band, cable, chairLegs, cs, down, ex, front, hips, legs, machine,
   one, pair, planted, prayer, relax, reverse, seated, seatedAt, sn, solve, squats,
   standing, toes, torso
 } from './gym-rig'
@@ -75,18 +75,19 @@ function bandStep(x:number,forward:number):Pose[]{
   }
   return p
 }
-const hike=[0,-6,-12].map((a):Pose=>({
+const hike=[0,-6,-12].map((a):Pose=>anchor({
   ...torso(0),...reverse(wallRight),pelvis:[cs(a),-sn(a),0],
-  thigh:[[.14,-1,0],[-.2,-1,.04]],shin:[down,down],foot:[front,front],lift:.134
-}))
+  thigh:[[.14,-1,0],[-.2,-1,.04]],shin:[down,down],foot:[front,front]
+},'ankleL',[.157,.224,0]))
 const calves=(a:Pose,kneeBend:number,angle=31):Pose[]=>[0,.5,1].map(t=>({
   ...(kneeBend?planted(.157,.8,.026,7):standing(.148,7)),
   ...torso(kneeBend?9:0),...a,foot:pair(toes(6,angle*t)),offset:[0,0,.045*t]
 }))
-const seatedCalf=[0,17,34].map(a=>seatedAt({
-  ...torso(12),...arms([.16,-1,.44],[-.27,-1,.69]),
-  ...legs([.15,-.044+sn(a)*.35,1],[.01,-1,-.097],toes(6,a))
-},.547))
+const seatedCalf=[0,17,34].map(a=>{
+  const [u,v]=solve([-.039,-.365+sn(a)*.15,.176],[.42,.03,-1],.315,.27)
+  return seatedAt({...torso(12),...arms(u,v,[0,-.17,1]),
+    ...legs([.15,-.044+sn(a)*.35,1],[.01,-1,-.097],toes(6,a))},.547)
+})
 const singleCalf=[0,14,29].map((a):Pose=>({
   ...torso(6),...wallArms,thigh:[down,[0,-1,-.09]],shin:[down,[0,-.58,-.8]],
   foot:[toes(1,a),toes(0,44)],offset:[0,0,.05*sn(a)]

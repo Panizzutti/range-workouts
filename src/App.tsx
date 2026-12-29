@@ -1,0 +1,347 @@
+import {
+  ChartNoAxesCombined,
+  Settings as Cog,
+  Compass,
+  Flame,
+  House,
+  Sparkles,
+  TriangleAlert,
+  WifiOff,
+} from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { prepareAudio } from './audio'
+import { safePlan } from './builder'
+import { Brand, Icon } from './components/Common'
+import { CustomExercise, ExerciseDetail, Explore } from './components/Explore'
+import { HistoryView, Measures, Past, Plates, Progress, RecordView } from './components/Progress'
+import { AddToRoutine, EditPlan, PlanDetails, QuickLog } from './components/Routines'
+import { About, Backups, ImportStrong, Settings } from './components/Settings'
+import { Routines, Schedule, Today } from './components/Today'
+import { AIImport, Trainer } from './components/Trainer'
+import { Success, Workout } from './components/Workout'
+import { isGym } from './data/catalog'
+import { streak } from './history'
+import { day, lastSet, toggle, withCustom, type Data, type Routine } from './model'
+import { useOffline } from './offline'
+import { StorageConflict, rawSnapshot, readData, shareFile, writeData } from './persistence'
+import { begin } from './session'
+import { AppContext, type Page, type RangeContext, type View } from './store'
+
+function Overlay({ v }: { v: View }) {
+  switch (v.kind) {
+    case 'exercise':
+      return <ExerciseDetail id={v.ex} />
+    case 'custom':
+      return <CustomExercise initial={v.ex} />
+    case 'template':
+      return <AddToRoutine ex={v.ex} />
+    case 'picker':
+      return <Explore picker={v} />
+    case 'plan':
+      return <PlanDetails plan={v.plan} />
+    case 'edit':
+      return <EditPlan plan={v.plan} log={v.log} />
+    case 'routines':
+      return <Routines />
+    case 'date':
+      return <Schedule date={v.date} plan={v.plan} />
+    case 'record':
+      return <RecordView initial={v.h} />
+    case 'history':
+      return <HistoryView />
+    case 'success':
+      return <Success h={v.h} />
+    case 'measures':
+      return <Measures overview />
+    case 'measure':
+      return <Measures initial={v.metric} />
+    case 'settings':
+      return <Settings />
+    case 'backups':
+      return <Backups />
+    case 'import':
+      return <ImportStrong />
+    case 'about':
+      return <About />
+    case 'past':
+      return <Past />
+    case 'plates':
+      return <Plates />
+    case 'quick':
+      return <QuickLog />
+    case 'ai-import':
+      return <AIImport options={v.options} />
+  }
+}
+const tabs = [
+  { id: 'today', label: 'Today', icon: House },
+  { id: 'explore', label: 'Explore', icon: Compass },
+  { id: 'coach', label: 'Coach', icon: Sparkles },
+  { id: 'progress', label: 'Progress', icon: ChartNoAxesCombined },
+] as const
+const fromHash = (): Page => tabs.find((t) => t.id === location.hash.slice(1))?.id ?? 'today'
+export function Application({ initial }: { initial: Data }) {
+  const [d, set] = useState(initial)
+  const [page, navigate] = useState<Page>(fromHash)
+  const [query, filter] = useState<RangeContext['query']>({})
+  const [views, stack] = useState<View[]>([])
+  const [error, warn] = useState('')
+  const [notice, announce] = useState('')
+  const [refresh, bump] = useState(0)
+  const [today, setToday] = useState(day())
+  const offline = useOffline()
+  const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const map = useMemo(() => withCustom(d.custom), [d.custom])
+  const db = useMemo(() => [...map.values()], [map])
+  const days = useMemo(() => streak(d.history), [d.history, today])
+  const show = useCallback((v: View) => stack((x) => [...x, v]), [])
+  const close = useCallback(() => stack((x) => x.slice(0, -1)), [])
+  const replace = useCallback((v: View) => stack((x) => [...x.slice(0, -1), v]), [])
+  const clear = useCallback(() => stack([]), [])
+  const go: RangeContext['go'] = useCallback((p, q) => {
+    const hash = p === 'today' ? '' : '#' + p
+    if (location.hash !== hash) history.pushState(null, '', location.pathname + location.search + hash)
+    stack([])
+    filter(q ?? {})
+    navigate(p)
+    bump((n) => n + 1)
+    window.scrollTo(0, 0)
+  }, [])
+  const toast = useCallback((s: string) => {
+    clearTimeout(timeout.current)
+    announce(s)
+    timeout.current = setTimeout(() => announce(''), 2900)
+  }, [])
+  const seen = useRef(initial)
+  useEffect(() => {
+    if (d === seen.current) return
+    seen.current = d
+    let live = true
+    writeData(d)
+      .then(() => {
+        if (live) warn('')
+      })
+      .catch((e) => {
+        if (live)
+          warn(
+            e instanceof StorageConflict
+              ? 'Changes in another window. Export this copy, then reload to see the latest saved data.'
+              : 'Storage unavailable. Save a backup now to keep your changes.',
+          )
+      })
+    return () => {
+      live = false
+    }
+  }, [d])
+  useEffect(() => {
+    const checkDay = () => setToday(day())
+    const handle = () => {
+      clear()
+      navigate(fromHash())
+      filter({})
+      bump((n) => n + 1)
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener('popstate', handle)
+    document.addEventListener('visibilitychange', checkDay)
+    const id = setInterval(checkDay, 30000)
+    return () => {
+      clearTimeout(timeout.current)
+      clearInterval(id)
+      window.removeEventListener('popstate', handle)
+      document.removeEventListener('visibilitychange', checkDay)
+    }
+  }, [clear])
+  useEffect(() => {
+    if (!d.session || d.session.pausedAt) return
+    const a = d.session
+    const beat = () => {
+      if (!document.hidden)
+        try {
+          localStorage.setItem('range-clock', a.id + '/' + a.pos + '/' + Date.now())
+        } catch {}
+    }
+    beat()
+    const id = setInterval(beat, 2000)
+    return () => clearInterval(id)
+  }, [d.session?.id, d.session?.pos, d.session?.pausedAt])
+  const start = (plan: Routine) => {
+    if (d.session) {
+      toast('Finish the current workout first')
+      return
+    }
+    const conflicts = safePlan(plan, d.prefs, map)
+    if (conflicts.length) {
+      if (views.at(-1)?.kind !== 'plan') show({ kind: 'plan', plan })
+      toast('Check the highlighted exercises against your exclusions')
+      return
+    }
+    const items = plan.items.map((x) => {
+      const last = lastSet(d.history, x.ex)
+      return !x.kg && last && isGym(map.get(x.ex)!)
+        ? { ...x, kg: last.kg, reps: last.reps || x.reps }
+        : x
+    })
+    prepareAudio(d.prefs)
+    const session = begin({ ...plan, items }, d.prefs, map)
+    clear()
+    navigate('today')
+    filter({})
+    history.replaceState(null, '', location.pathname)
+    window.scrollTo(0, 0)
+    set((s) => ({ ...s, session }))
+  }
+  const save = (plan: Routine) => {
+    const saved = d.saved.some((p) => p.id === plan.id)
+    set((s) => ({ ...s, saved: saved ? s.saved.filter((p) => p.id !== plan.id) : [plan, ...s.saved] }))
+    toast(saved ? 'Removed from saved routines' : 'Routine saved')
+  }
+  const favorite = (id: string) => set((s) => ({ ...s, stars: toggle(s.stars, id) }))
+  const value: RangeContext = {
+    d,
+    set,
+    map,
+    db,
+    page,
+    go,
+    show,
+    close,
+    clear,
+    replace,
+    start,
+    save,
+    favorite,
+    toast,
+    query,
+    ...offline,
+  }
+  return (
+    <AppContext.Provider value={value}>
+      {error && (
+        <button className="unsaved" onClick={() => show({ kind: 'backups' })}>
+          <TriangleAlert size={18} />
+          {error}
+        </button>
+      )}
+      {d.session ? (
+        <Workout session={d.session} />
+      ) : (
+        <>
+          <header className="top">
+            <div className="top-inner">
+              <button className="wordmark" aria-label="Range home" onClick={() => go('today')}>
+                <Brand />
+              </button>
+              <nav aria-label="Main">
+                {tabs.map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={() => go(t.id)}
+                    aria-current={page === t.id ? 'page' : undefined}
+                  >
+                    <t.icon size={19} />
+                    <span>{t.label}</span>
+                  </button>
+                ))}
+              </nav>
+              <div className="head-tools">
+                {!offline.online && (
+                  <Icon icon={WifiOff} label="Offline" onClick={() => show({ kind: 'about' })} />
+                )}
+                <button
+                  className="streak"
+                  aria-label={days + ' day streak. See progress'}
+                  onClick={() => go('progress')}
+                >
+                  <Flame size={18} />
+                  <b>{days}</b>
+                  <span>day{days === 1 ? '' : 's'}</span>
+                </button>
+                <Icon icon={Cog} label="Settings" onClick={() => show({ kind: 'settings' })} />
+              </div>
+            </div>
+          </header>
+          <div key={page + refresh + today}>
+            {page === 'today' ? (
+              <Today />
+            ) : page === 'explore' ? (
+              <Explore />
+            ) : page === 'coach' ? (
+              <Trainer />
+            ) : (
+              <Progress />
+            )}
+          </div>
+        </>
+      )}
+      {views.map((v, i) => (
+        <Overlay key={i + v.kind} v={v} />
+      ))}
+      {notice &&
+        createPortal(
+          <div role="status" className="toast">
+            {notice}
+          </div>,
+          document.body,
+        )}
+    </AppContext.Provider>
+  )
+}
+export function App() {
+  const [initial, load] = useState<Data>()
+  const [error, fail] = useState(false)
+  useEffect(() => {
+    let active = true
+    readData()
+      .then((d) => {
+        if (active) load(d)
+      })
+      .catch(() => {
+        if (active) fail(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+  if (initial) return <Application initial={initial} />
+  if (error)
+    return (
+      <main className="page recovery">
+        <Brand />
+        <h1>Local data unavailable</h1>
+        <p>
+          Range couldn’t read your saved profile. Your existing data has been left in place. Reopen this
+          app or check device storage.
+        </p>
+        <button className="primary" onClick={() => location.reload()}>
+          Retry
+        </button>
+        {!!rawSnapshot() && (
+          <button
+            className="secondary"
+            onClick={() =>
+              void shareFile(
+                new File(
+                  [
+                    typeof rawSnapshot() === 'string'
+                      ? (rawSnapshot() as string)
+                      : JSON.stringify(rawSnapshot()),
+                  ],
+                  'Range-recovery.json',
+                  { type: 'application/json' },
+                ),
+              )
+            }
+          >
+            Export recovery copy
+          </button>
+        )}
+      </main>
+    )
+  return (
+    <main className="loading" aria-label="Loading Range">
+      <Brand />
+    </main>
+  )
+}

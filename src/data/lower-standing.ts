@@ -6,6 +6,7 @@ import type {Arms,Leg} from './lower-rig'
 export const standing:Exercise[]=[]
 const addMove=catalog(standing,'standing',foot)
 
+const frontBrace=reach(m=>add(m.sign===1?m.knee:m.otherKnee,[.054*m.sign,.084,-.082]))
 const ham=(tilt:number,arms:Arms=[relax,brace])=>pose(plant(.801,.38,0,0,30),plant(.801,.04),tilt,arms)
 function hipFlexor(t:number,arms:Arms=hips,side=0) {
   const z=.365+t*.097, h=Math.sqrt(.876**2-z**2)+.065
@@ -25,7 +26,7 @@ const sideShift=(t:number,arms:Arms=prayer,turn=15)=>{
 const hugLeg=(f:number):Leg=>leg(f,f+24,0,-24)
 const seat=(h:number,turn=18,span=.14,arms:Arms=prayer,lean=18)=>both(plant(h,.126,span,turn),lean,arms)
 const outLeg=(f:number,a:number,k=9)=>leg(f,k,0,f-k-8,a)
-const stagger=(f:number,arms:Arms=hips)=>pose(leg(7,12),leg(-9,25,0,-37),f,arms)
+const stagger=(f:number,arms:Arms=hips)=>pose(leg(7,12),leg(-9,25,0,-29),f,arms)
 const sweepArm=(z:number)=>reach(m=>[m.sign*.18,-.21+.53*z,.75],m=>[.5*m.sign,-1,-.2])
 const tall=both(stand,0,hips)
 const wing:Arms=m=>[[m.sign*.81,-.33,.72],[m.sign*.64,-.17,.77]]
@@ -87,7 +88,7 @@ addMove('soleus-split','Bent-knee soleus stretch',still,C,[F,S],1,2,25,true,83,
   {aliases:['Bent knee calf stretch','Soleus stretch']})
 
 addMove('standing-shin','Standing shin stretch',still,[S,F],Q,1,2,20,true,72,
-  [pose(plant(.723,-.214,0,0,-79),stand,0,hips),pose(plant(.723,-.313,0,0,-79),stand,0,hips)],
+  frames([-.246,-.291],z=>pose(plant(.789,z,0,0,-102),stand,0,hips,{offset:[0,-.064,0]})),
   'Rest the top of one shoe just behind you while the other leg carries nearly all your weight.',
   'Let the trailing knee soften and drift back slightly, pointing the foot until the front of the shin lengthens.',
   'Keep pressure off the tips of the toes. Stop if your ankle feels jammed.',
@@ -317,7 +318,7 @@ addMove('hinge-balance','Single-leg hinge reach',flow,[H,G],O,3,3,25,true,57,
   frames([8,25,47],t=>pose(leg(12,21),leg(-t,5,0,-t-8),t,reach(m=>[m.sign*.24,.08,1.2]))),
   'Stand on the working leg with its knee unlocked. Float your other foot just behind you.',
   'Hinge from the standing hip as your arms reach ahead and the free leg reaches back. Return in one piece.',
-  'Keep both hip bones facing the floor during the hinge. Touch down rather than fighting a wobble.',
+  'Keep both hip bones facing the floor during the hinge. Touch the free foot down if you wobble.',
   'Keep the free toes on the ground like a kickstand.',
   {aliases:['Single leg good morning','Warrior 3 prep','Single-leg balance reach']})
 
@@ -395,7 +396,7 @@ addMove('hip-hike','Standing hip hikes',mobile,[O,G],X,2,4,25,true,2,
   {aliases:['Pelvic drops','Standing pelvic clock']})
 
 addMove('knee-over-toes','Split-stance ankle glide',mobile,[C,F],S,1,2,25,true,82,
-  frames([0,.65,1],q=>pose(plant(.807-.067*q,.129-.115*q),plant(.738-.067*q,-.322-.115*q,0,0,-25),13,brace,{offset:[0,0,.115*q]})),
+  frames([0,.65,1],q=>pose(plant(.807-.067*q,.129-.115*q),plant(.738-.067*q,-.322-.115*q,0,0,-25),17,frontBrace,{offset:[0,0,.115*q]})),
   'Plant the working foot ahead of the other foot and rest both hands lightly on the front thigh. Lift the rear heel.',
   'Guide the front knee forward in line with the second toe. Stop just before the front heel lifts, then return.',
   'Avoid forcing through a hard stop or letting the front arch collapse.',

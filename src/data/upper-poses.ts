@@ -60,7 +60,7 @@ export function folded(v: V): Limb {
 }
 export const restL:Limb = [[.13,-1,0],[.02,-1,.18]]
 export const restR:Limb = [mirror(restL[0]),mirror(restL[1]!)]
-export const hipL:Limb = [ [1,-1.45,-.22], [-.72,-1,.45],[-.25,-1,.25] ]
+export const hipL:Limb = [ [1,-1.45,-.22], [-.72,-1,.45],[-.11,-.95,.27] ]
 export const hipR:Limb = [mirror(hipL[0]),mirror(hipL[1]!),mirror(hipL[2]!)]
 export function arms(l:Limb=restL,r:Limb=[mirror(l[0]),mirror(l[1]??l[0]),mirror(l[2]??l[1]??l[0])]): Pose {
   return { arm:pair(l[0],r[0]), elbow:pair(l[1]??l[0],r[1]??r[0]),hand:pair(l[2]??l[1]??l[0],r[2]??r[1]??r[0]) }
@@ -98,7 +98,12 @@ export const lowLunge: Pose = {thigh:pair([.07,-.05,1],[0,-1,-.12]),shin:pair([0
 export const supine: Pose = {thigh:pair([.04,.93,.92]),shin:pair([.03,-.97,.94]),foot:pair([.08,0,1]),pelvis:left}
 export const longLegs: Pose = {thigh:pair([.05,-.025,1]),shin:pair([.04,-.03,1]),foot:pair([.23,1,.12]),pelvis:left}
 export const prone: Pose = {thigh:pair([.04,-.07,-1]),shin:pair([.05,-.02,-1]),foot:pair([.06,-.07,-1]),pelvis:left}
-export const sideLegs: Pose = {thigh:pair([.32,-.051,.95]),shin:pair([1,.024,-.3]),foot:pair([.15,0,1]),pelvis:up}
+// Side-lying is the only orientation with the legs extending on the
+// horizontal axis. Both knees must point forward, lower leg stacked down.
+export const sideLegs: Pose = {
+ thigh:pair([.32,-.18,.95],[.32,-.051,.95]),shin:pair([1,-.035,-.3],[1,.024,-.3]),
+ foot:pair([.15,-.021,1],[.15,0,1]),pelvis:up
+}
 export const matArms: Pose = arms([[.36,-1,-.169],[.27,-1,-.104],[.22,-1,-.046]])
 export const chair = (armsPose:Pose=tableRest,h=0,b=0,t=0): Pose => ({...seated,...body(armsPose,h,b,t)})
 export const sit = (p:Pose=relaxed,h=0,b=0,t=0): Pose => ({...lotus,...body(p,h,b,t)})
@@ -127,21 +132,52 @@ export const chairOpts: Opts = { position:'seated',gear:['chair'],support:'seate
 export const seatedOpts: Opts = {position:'seated',contacts:['feet','hands','shins','hips','thighs']}
 export const wallOpts: Opts = {gear:['wall']}
 export const doorOpts: Opts = {gear:['doorway']}
-export const kneelOpts: Opts = {position:'kneeling',contacts:['feet','knees','shins']}
+// Count hands used for getting down and back up, even when both arms lift during the stretch.
+export const kneelOpts: Opts = {position:'kneeling',contacts:['feet','knees','shins','hands']}
 export const quadOpts: Opts = {position:'quadruped',contacts:['feet','knees','shins','hands']}
-export const supineOpts: Opts = {position:'supine',contacts:['feet','hips','back','shoulders','head','hands','elbows','forearms']}
+export const supineOpts: Opts = {position:'supine',contacts:['feet','thighs','hips','back','shoulders','head','hands','elbows','forearms']}
+export const longSupineOpts: Opts = {...supineOpts,contacts:[...supineOpts.contacts!,'shins']}
 export const bellyOpts: Opts = {position:'prone',contacts:['feet','shins','knees','thighs','hips','abdomen','chest','forearms','hands','elbows','head']}
 export const sideOpts: Opts = {position:'side-lying',contacts:['feet','shins','knees','thighs','hips','back','shoulders','forearms','elbows','hands','head']}
 type Opts = Partial<Pick<Exercise,'kind'|'unilateral'|'position'|'gear'|'contacts'|'rarity'|'level'|'seconds'|'angle'|'aliases'|'breathe'|'support'>>
 export const one:Opts={unilateral:true}, flow:Opts={kind:'mobility',seconds:30}, bothFlow:Opts={kind:'dynamic',seconds:30}
 const arr = (m:Muscle|Muscle[]) => Array.isArray(m)?m:[m]
+
+// Use a breathing cue that fits the working area. A movement can override
+// the timing when its pattern calls for a particular inhale or exhale.
+const breaths: Partial<Record<Muscle, [hold:string, move:string]>> = {
+ neck:['Breathe quietly. Keep the tongue relaxed and leave a little space between your teeth.',
+   'Keep each breath easy and let your jaw stay loose as the head moves.'],
+ traps:['Let the shoulder feel heavier with each exhale. Keep your jaw soft.',
+   'Breathe into the lower ribs so the tops of the shoulders can stay relaxed.'],
+ shoulders:['Breathe low into your ribs. Relax your grip and let the shoulder settle on each exhale.',
+   'Keep the breath flowing through the arc. Slow down if you need to hold your breath to reach.'],
+ chest:['Inhale gently across the collarbones. Exhale without forcing the shoulders farther back.',
+   'Inhale as the front of the chest widens. Exhale on the return.'],
+ biceps:['Use a slow exhale to soften your grip. Keep the shoulder away from the ear.',
+   'Breathe evenly and let your fingers stay relaxed as the elbows move.'],
+ triceps:['Breathe into the side of your chest near the bent elbow. Keep the ribs soft on the exhale.',
+   'Exhale through the elbow bend. Inhale as you lengthen the arm.'],
+ forearms:['Relax your fingers on the exhale. Keep the pressure light enough for an easy breath.',
+   'Take slow, even breaths. Leave the fingers loose as the wrists change direction.'],
+ hands:['Keep the grip light as you exhale. Breathe comfortably without bearing down on your hands.',
+   'Keep your breathing steady, with a pause to soften the hands between passes.'],
+ lats:['Let the ribs under your arms expand with the inhale. Exhale without pulling into a deeper stretch.',
+   'Exhale through the long reach. Inhale as you ease back, keeping the neck relaxed.'],
+ 'upper back':['Send a slow breath toward the back and sides of the ribs. Let your shoulders relax as you exhale.',
+   'Exhale as the ribs move. Inhale gently on the way back to center.'],
+ 'lower back':['Allow a gentle expansion around the waistband. Exhale without bracing or bearing down.',
+   'Breathe slowly through each shift. Keep the belly soft and avoid holding your breath.'],
+ abs:['Let the belly and lower ribs expand gently as you inhale. Keep your waist long on the exhale.',
+   'Use an easy breath throughout. Slow down if the belly tightens or the ribs lift.'],
+ obliques:['Breathe into the lengthened side of your waist. Let the ribs soften slowly as you exhale.',
+   'Breathe out as your ribs move away from center. Take a gentle inhale on the return.']
+}
 export function exercise(id:string,name:string,primary:Muscle|Muscle[],secondary:Muscle|Muscle[],poses:Pose[],
   setup:string,move:string,avoid:string,easier:string,options:Opts={}):Exercise {
   const kind=options.kind??'static'
   const breath = kind==='release'?'Breathe slowly. Use less pressure if your breath catches.':
-    kind==='static'?'Inhale gently through the nose. Soften into the hold as you exhale.':
-      kind==='dynamic'?'Keep breathing in rhythm with the movement. Leave your jaw relaxed.':
-        'Exhale through the movement. Inhale as you return to the start.'
+    breaths[arr(primary)[0]]?.[kind==='static'?0:1]??'Breathe at an easy pace. Let the shoulders relax.'
   return {id:'up-'+id,name,primary:arr(primary),secondary:arr(secondary),kind,gear:[],position:'standing',
     contacts:['feet'],level:1,rarity:2,unilateral:false,seconds:25,setup,move,breathe:breath,avoid,easier,...options,
     poses:poses.map(p=>{

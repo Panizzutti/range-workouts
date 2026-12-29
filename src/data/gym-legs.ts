@@ -36,7 +36,7 @@ function movingLunge(direction:'back'|'front',arm:Pose,load:boolean):Pose[] {
     shin:fwd ? [shin,down] : [down,[0,-.67,-.75]],
     foot:fwd?[front,front]:[front,toes(0,39)],...arm
   })
-  for(const p of spread) result.push({...p,offset:[0,0,(p.offset?.[2]??0)+(fwd?gap:0)]})
+  for(const p of spread) result.push({...p,offset:[0,p.offset?.[1]??0,(p.offset?.[2]??0)+(fwd?gap:0)]})
   return result
 }
 function lateralStance(arm:Pose,width:number,shift:number,height:number,back:number,pitch:number):Pose[] {
@@ -59,7 +59,7 @@ function stepUp(lateral=false,rail=false):Pose[] {
     return {
       thigh:[l,r],shin:[s,u],foot:pair(toes(lateral?7:2)),offset:[dx,0,-z],lift:.19*t,
       ...torso((lateral?9:17)*(1-t)),
-      ...(rail?{arm:pair([.4,-1,-.07],[-.75,-.66,.25]),elbow:pair([-.38,-1,.36],[-.81,.15,.54])}:hips)
+      ...(rail?{arm:pair([.66,-1,-.126],[-.75,-.66,.25]),elbow:pair([-.38,-1,.36],[-.81,.15,.54])}:hips)
     }
   })
 }
@@ -97,7 +97,7 @@ export const gymLegs=[
     air.squat,'Stop before your heels lift or your knees cave in.','Sit down to a sturdy chair and stand back up.',{aliases:['Air squat','Squat (Bodyweight)'],angle:43}),
   ex('Chair sit-to-stand',squats,['abs','calves'],['chair'],[1,1,2,8],
     [tallBox,{...seatSquat(.576,.25,34,.15,9),...forward},{...standing(.15),...chairArms}],
-    'Use a firm chair against a wall. Sit near the front with both feet flat just behind your knees.',
+    'Use a firm, non-slip chair secured so it cannot tip or slide. Sit near the front with both feet flat just behind your knees.',
     'Reach forward, bring your chest over your feet and press through the whole foot to stand. Return to a soft landing on the seat.',
     'Breathe out as you stand and in as you sit.','Keep the chair still and avoid dropping into it.','Use a higher seat and push gently on your thighs.',{position:'seated',angle:65,aliases:['Sit to stand','Chair squat']}),
   ex('Barbell back squat',squats,['abs','lower back','hamstrings'],rack,[2,1,3,6],
@@ -106,9 +106,9 @@ export const gymLegs=[
     'Step back, brace and sit between your heels. Keep the bar balanced over midfoot as hips and shoulders rise together.',
     air.brace,'Keep both heels down. Stop before your pelvis tucks under or the bar tilts.','Learn the pattern with a light goblet squat.',{aliases:['Back squat','Squat (Barbell)','High bar squat'],angle:49}),
   ex('Barbell front squat',squats,['upper back','abs'],rack,[2,2,3,6],
-    squat(frontRack,.19,16,.47,.182,17),
+    squat(frontRack,.19,16,.47,.182,17).map((p):Pose=>({...p,neck:[0,1,-.04],gaze:front})),
     'Use safeties. Rest a light bar across the front of your shoulders, elbows forward and hands relaxed.',
-    'Sit down between the feet while the elbows stay lifted. Drive up through the whole foot without losing the front rack.',
+    'Keep your head neutral and elbows lifted as you sit between the feet. Drive up through the whole foot without losing the front rack.',
     air.brace,'Do not carry the load in bent wrists. Stop if your elbows drop.','Hold a single light kettlebell against the sternum.',{aliases:['Front squat','Front Squat (Barbell)'],angle:48}),
   ex('Goblet squat',squats,['abs','biceps'],KB,[1,1,3,8],
     squat(goblet,.21,20,.445,.195,22),

@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "Range · Stretch & Strength",
+  "short_name": "Range",
+  "description": "On-device stretch sessions, gym logging and movement guides.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b0d0f",
+  "theme_color": "#0b0d0f",
+  "icons": [
+    {"src":"/icon-192.png","type":"image/png","sizes":"192x192","purpose":"any"},
+    {"src":"/icon-512.png","type":"image/png","sizes":"512x512","purpose":"any"},
+    {"src":"/icon-maskable.png","type":"image/png","sizes":"512x512","purpose":"maskable"}
+  ],
+  "shortcuts": [
+    {"name":"Find an exercise","url":"/#explore"},
+    {"name":"Build a workout","url":"/#coach"},
+    {"name":"My progress","url":"/#progress"}
+  ],
+  "categories":["health","fitness","sports"]
+}

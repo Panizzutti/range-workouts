@@ -6,7 +6,7 @@ import {
   standing, toes, torso, trunk, twist, up
 } from './gym-rig'
 
-function forearm(t:number,knees=false):Pose{
+export function forearm(t:number,knees=false):Pose{
   const angle=knees?17.38:4.48, d=sn(angle),c=cs(angle)
   return {
     ...torso(90-angle),...legs([.04,-d,-c],knees?[.04,.181,-1]:[.04,-d,-c],knees?[.06,-.32,-1]:[.06,-.964,-.26]),
@@ -60,19 +60,23 @@ const elbowKnee=[0,.5,1].map((t):Pose=>({
 function flank(knees:boolean,dip=0,raise=0):Pose{
   const a=knees?22.5:15.05
   const p=a+dip,s=sn(p),c=cs(p)
-  const d=sn(a-dip*.54),l=cs(a-dip*.54)
+  // The lower elbow and foot (or padded knee) remain grounded as the hips rise.
+  const y=.36-.55*s+.2*c
+  const d=(y-.095*cs(a)-(knees?.062:.09))/(knees?.45:.89)
+  const l=Math.sqrt(1-d*d)
+  const upper:V=[0,-d*cs(raise)+l*sn(raise),l*cs(raise)+d*sn(raise)]
   return {
     spine:[0,s,-c],shoulders:[0,-c,-s],pelvis:[0,-cs(a),-sn(a)],gaze:[1,0,0],
     arm:[down,up],elbow:[[1,-.034,0],up],hand:[[1,-.07,0],up],
-    thigh:[[0,-d,l],[0,-sn(a-raise-dip*.54),cs(a-raise-dip*.54)]],
-    shin:knees?[[-1,.054,0],[-1,.054,0]]:[[0,-d,l],[0,-sn(a-raise-dip*.54),cs(a-raise-dip*.54)]],
+    thigh:[[0,-d,l],upper],
+    shin:knees?[[-1,.054,0],[-1,.054,0]]:[[0,-d,l],upper],
     foot:knees?[[.03,.04,1],[.03,.04,1]]:pair([1,0,0],[1,0,0])
   }
 }
 const flankBase=flank(false)
-const sideStart:Pose={...flankBase,arm:[down,[.92,.1,0]],elbow:[[1,-.035,0],[.36,.1,-.93]]}
-const sideKnee:Pose={...flank(true),arm:[down,[.72,.1,1]],elbow:[[1,-.035,0],[-.52,-.1,1]]}
-const sideCfg={...one,position:'side-lying' as const,contacts:[...side,'shoulders' as const],angle:56}
+const sideStart:Pose={...flank(false,21.36),arm:[down,[.92,.1,0]],elbow:[[1,-.035,0],[.36,.1,-.93]]}
+const sideKnee:Pose={...flank(true,13.91),arm:[down,[.72,.1,1]],elbow:[[1,-.035,0],[-.52,-.1,1]]}
+const sideCfg={...one,position:'side-lying' as const,contacts:[...side,'shoulders' as const,'head' as const],angle:56}
 const supineTable:Pose={...torso(-90),...legs(up,front,up),...arms(up)}
 const deadBug=[0,.5,1].map((t):Pose=>({
   ...supineTable,arm:[arc(180+64*t),up],elbow:[arc(180+67*t),up],
@@ -314,11 +318,11 @@ export const gymCore=[
     'Stand with the low cable on your left. Bend your knees slightly and take a two-handed grip near the left hip.',
     'Stand taller and sweep your hands toward the opposite shoulder in a controlled diagonal. Return to your hip at the same slow pace.',
     'Exhale as the hands rise. Inhale as they descend.','Keep the finish below eye height. Let your hips follow your shoulders instead of twisting the waist hard.','Lighten the cable and lift only to mid-chest.',{...one,angle:24,aliases:['Reverse cable chop']}),
-  ex('Kneeling ball rollout',['abs'],['lats','shoulders','glutes'],['ball'],[2,3,2,7],pikeRoll,
+  ex('Kneeling ball rollout',['abs'],['lats','shoulders','glutes'],['stability ball'],[2,3,2,7],pikeRoll,
     'Kneel on a padded surface with your forearms supported on a large stability ball. Start tall with ribs and hips aligned.',
     'Roll the ball a small distance away as your torso inclines. Keep a firm midsection and draw the elbows back underneath you.',
     air.core,'Use a stable ball on a non-slip floor. Avoid letting the lower back sag or rolling out beyond control.','Start with a small shift of weight onto the ball.',{position:'kneeling',contacts:[...kneel,'hands'],support:'forearm',angle:64,aliases:['Swiss ball rollout']}),
-  ex('Stability ball plank',['abs','obliques'],['shoulders','glutes'],['ball'],[2,3,2,1],ballPlank,
+  ex('Stability ball plank',['abs','obliques'],['shoulders','glutes'],['stability ball'],[2,3,2,1],ballPlank,
     'Rest your forearms on a large stability ball on a non-slip floor. Step one foot back at a time, keeping your feet a little wider than the hips.',
     'Brace and keep your hips between the shoulders and heels. Hold the ball as steady as possible. Set your knees down first to finish.',
     air.hold,'Keep a clear area around the ball. Do not let your hips sag or your feet slide.','Stay on your knees or rest forearms on a fixed bench.',{position:'plank',contacts:plank,support:'forearm',timed:true,seconds:15,angle:64}),

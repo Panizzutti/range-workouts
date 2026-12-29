@@ -8,26 +8,26 @@ import {
 function curlPath(upper:V,opening:number, base:Pose, lo=11,hi=137):Pose[] {
   return [lo,(lo+hi)/2,hi].map(a=>({...base,...arms(upper,arc(a,opening))}))
 }
-const dbCurl=curlPath([.11,-1,.086],7,standing(.158,7))
+const dbCurl=curlPath([.154,-1,.217],7,standing(.158,7))
 const hammer=curlPath([.173,-1,.062],-3,standing(.165,12),5,132)
 const crossHammer=[13,77,133].map((a):Pose=>({
-  ...standing(.18,9),...left([.061,-1,.29],arc(a,-47))
+  ...standing(.18,9),...left([.18,-1,.522],arc(a,-47))
 }))
 const altLeft=[8,76,138].map((a):Pose=>({
-  ...standing(),...left([.143,-1,.12],arc(a,3),[.143,-1,.08],arc(8,3))
+  ...standing(),...left([.16,-1,.264],arc(a,3),[.16,-1,.264],arc(8,3))
 }))
 const alt=[...altLeft].reverse().concat(altLeft.slice(1).map(reverse))
-const seatedCurl=curlPath([.144,-1,.036],6,chairLegs,6,138)
+const seatedCurl=curlPath([.353,-1,.036],16,chairLegs,6,138)
 const bbCurl=curlPath([.043,-1,.193],0,standing(.154,9),12,143)
 const ezReverse=curlPath([.118,-1,.17],2,standing(.146,7),17,128)
-const inclineCurl=curlPath([.18,-1,-.116],7,{...chairLegs,...torso(-28)},4,129)
+const inclineCurl=curlPath([.338,-1,-.116],14,{...chairLegs,...torso(-28)},4,129)
 const preacherCurl=curlPath([.12,-.83,.56],-2,{...chairLegs,...torso(13)},43,147)
 const spider=curlPath([.159,-1,-.026],-2,seatedAt({
   ...legs([.19,-1,-.86],[.17,-1,-.334],toes(6,23)),...torso(48)
 },.677),5,127)
 const concentrate=[11,71,134].map((a):Pose=>({
-  ...legs([.66,-.16,1],[.02,-1,.03],toes(27)),...torso(37),
-  ...left([.169,-.91,.121],arc(a,-16),[.53,-1,.23],[.25,-1,.16])
+  ...legs([.809,-.16,1],[.02,-1,.03],toes(27)),...torso(37),
+  ...left([.011,-.91,.121],arc(a,-22),[.53,-1,.23],[.25,-1,.16])
 }))
 const drag=[0,.5,1].map(t=>({
   ...standing(.146,8),...arms([.13,-1,.129-.78*t],arc(18+88*t,3))
@@ -38,7 +38,7 @@ const cableBehind=[-4,56,112].map((a):Pose=>({
 }))
 const resistanceCurl=curlPath([.156,-1,.104],4,standing(.186,11),15,140)
 const tricepsCableArms=(a:number,splay=0):Pose=>arms([.122,-1,.06],[splay,-Math.cos(a*Math.PI/180),Math.sin(a*Math.PI/180)])
-const lowPull=[97,47,5].map(a=>({
+const lowPull=[97,54,18].map(a=>({
   ...planted(.16,.862,.066,8), ...torso(8),...tricepsCableArms(a)
 }))
 const ropePress=[96,52,6].map((a,i)=>({
@@ -52,18 +52,18 @@ const bandPush=[101,48,7].map(a=>({
 }))
 const cableSweep=[82,41,5].map(a=>({
   ...stride(.812,.265,-.293,21),...torso(3),
-  ...left([.078,-1,.111],arc(a,-57),[.51,-1,-.04],[-.56,-1,.24])
+  ...left([.214,-1,.494],arc(a,-57),[.51,-1,-.04],[-.56,-1,.24])
 }))
 const kickback=[-8,-32,-53].map((a):Pose=>({
   ...planted(.181,.696,.327,7),...torso(56),
   ...arms([.156,-.61,-.87],arc(a))
 }))
 const singleKick=[-4,-35,-67].map((a):Pose=>({
-  ...torso(77),...left([.18,-.34,-1],arc(a),[.03,-1,.16],[.056,-1,.11]),
+  ...torso(77),...left([.371,-.34,-1],arc(a),[.03,-1,.16],[.056,-1,.11]),
   hand:[arc(a),[0,-.17,1]],thigh:[[.26,-1,-.17],[0,-1,.059]],shin:[[.1,-1,-.29],[0,.06,-1]],foot:[front,[0,0,-1]]
 }))
 const cableKick=[6,-25,-51].map(a=>({
-  ...planted(.184,.719,.297,8),...torso(49),...left([.14,-.718,-.81],arc(a,4),[.11,-1,.026],[-.24,-1,.53])
+  ...planted(.184,.719,.297,8),...torso(49),...left([.343,-.718,-.81],arc(a,4),[.11,-1,.026],[-.24,-1,.53])
 }))
 const tricepsMachine=[0,.5,1].map(t=>({
   ...chairLegs,...torso(11),...arms([.25,-1,-.62+.58*t],arc(88-75*t))
@@ -80,8 +80,8 @@ const plankPress=[0,.5,1].map((t):Pose=>{
   }
 })
 const wristMotion=(a:number):Pose=>({
-  ...legs([.27,-.157,1],[0,-1,.021],toes(12)),...torso(37),
-  ...arms([.11,-1,-.14],front,[0,Math.sin(a*Math.PI/180),Math.cos(a*Math.PI/180)])
+  ...legs([.27,-.157,1],[0,-1,.021],toes(12)),...torso(49),
+  ...arms([.11,-1,-.41],front,[0,Math.sin(a*Math.PI/180),Math.cos(a*Math.PI/180)])
 })
 const pinch=[0,.5,1].map((t):Pose=>({
   ...standing(.18,9), ...arms([.23,-1,.08],[.1,-1,0]),scapula:[0,-.021+.025*t,0]

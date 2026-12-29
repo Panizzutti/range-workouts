@@ -12,11 +12,26 @@ function hingePath(grip:Pose, pitch:number, width:number, depth:number, back:num
     ...torso(pitch*t), ...grip
   }))
 }
-const barGrip=arms([.11,-1,-.07],[.12,-1,-.03])
-const innerGrip=arms([-.17,-1,.107],[-.15,-1,.15])
+// Keep the load on its vertical line above the instep. A straight arm hangs
+// from the moving shoulder, so the arm direction changes slightly through a hinge.
+function loadedHinge(width:number,turn:number,bend:number,h:number,z:number,grip=.276,over=.153):Pose[]{
+  // Reach knee height with the shins nearly vertical, then allow the knees to
+  // advance as the load settles below them. The shoe and the bar keep their tracks.
+  const tall=.44+Math.sqrt(.45**2-(width-.095)**2)
+  const travel=Math.max(.018,Math.sqrt(.45**2-(width-.085)**2-(h-.425)**2)-z)
+  return [0,.125,.25,.375,.5,.625,.75,.875,1].map((t):Pose=>{
+    const height=tall-(tall-h)*t*t
+    const forward=travel*t**3
+    const rise=Math.sqrt(.44**2-(.01*t)**2-forward**2)
+    const knee=width-.095+.01*t
+    const depth=Math.sqrt(Math.max(0,.45**2-knee**2-(height-rise)**2))
+    const arm:V=[grip-.2,-.641,over+depth-forward-.55*sn(t*bend)]
+    return {...legs([knee,rise-height,depth],[-.01*t,-rise,-forward],toes(turn)),
+      ...torso(t*bend),...arms(arm),offset:[0,0,forward-depth]}
+  })
+}
 const outerGrip=arms([.21,-1,.01],[.094,-1,.04])
-const bellGrip=arms([-.27,-1,.21],[-.18,-1,.29],[0,-1,.24])
-const conventional = hingePath(barGrip,54,.164,.513,.313,10)
+const conventional = loadedHinge(.164,10,54,.471,.313)
 const splitHinge = [0,.5,1].map(t=>({
   ...stride(.865-.18*t,.057+.27*t,-.265+.27*t,31,.045),
   ...torso(5+51*t),...outerGrip
@@ -36,9 +51,13 @@ const seatedFold=[0,.5,1].map(t=>({
   ...legs([.36,-.03,1],[0,-1,.02],toes(17)),...torso(40*t),
   ...arms([.3,-1,.46],[-.87,.94,.33],[-.4,.88,.15])
 }))
-const hipExtension=[0,.5,1].map(t=>seatedAt({
-  ...legs([.19,-1,-1],[.19,-1,-1],toes(4,45)),...torso(96-51*t),...arms([.49,-.29,-1],[-1,-.27,.53],[-1,.1,.07])
-},.95))
+const hipExtension=[0,.5,1].map(t=>{
+  const pitch=96-51*t
+  const rotate=([x,y,z]:V):V=>[x,y*cs(pitch)-z*sn(pitch),y*sn(pitch)+z*cs(pitch)]
+  const [a,e]=solve([-.145,-.113,.168],[.42,-.9,0],.315,.27)
+  return seatedAt({...legs([.19,-1,-1],[.19,-1,-1],toes(4,45)),
+    ...torso(pitch),...arms(rotate(a),rotate(e),rotate([0,.961,.26]))},.95)
+})
 
 // Shoulders stay on the ground, knees bend around a fixed heel target.
 function bridge(t:number,dist=.392,spread=.13,opening=7):Pose {
@@ -53,7 +72,7 @@ function oneBridge(t:number,extended=false):Pose{
   return {...p,thigh:[p.thigh![0],extended?[0,.13+.37*t,1]:up],
     shin:[p.shin![0],extended?[0,.12+.31*t,1]:front],foot:[front,up]}
 }
-const hipThrust=(t:number):Pose=>{
+export const hipThrust=(t:number):Pose=>{
   const pitch=55+35*t, h=.495-.55*cs(pitch), z=-.55*(1-sn(pitch))
   const [l,s]=solve([.075,.09-h,.458-z],[.15,1,0])
   return {...torso(-pitch),...legs(l,s,toes(9)),neck:[0,.59,-1],gaze:[0,1,.59],
@@ -78,7 +97,7 @@ const donkey=[0,.5,1].map((t):Pose=>({
 const fire=[0,24,51].map((s):Pose=>({
   ...quadBase,thigh:[arc(s,90),down],shin:[[0,.09,-1],[0,.09,-1]],foot:[[sn(s),-.05,-1],[0,-.05,-1]]
 }))
-const sideBase:Pose={
+export const sideBase:Pose={
   spine:[0,.154,-1],shoulders:[0,1,.154],pelvis:up,neck:[0,-.157,-1],gaze:[-1,0,0],
   arm:[[0,-.06,.99],[0,-.039,-1]],elbow:[[-1,-1,0],[-.499,.396,.89]],hand:[[-.7,-1,0],[.15,.85,.39]]
 }
@@ -100,7 +119,7 @@ export const gymHinge=[
     'Brace, take the slack out of the bar and push the ground away. Keep it close to the shins, stand tall, then hinge first to lower it.',
     air.brace,'Use a manageable load and a level spine. Never jerk the bar off the floor or lean back at the top.','Start with a kettlebell elevated on a stable block.',{angle:66,aliases:['Deadlift (Barbell)','Barbell deadlift','Conventional deadlift']}),
   ex('Sumo deadlift',['glutes','quads','adductors'],['hamstrings','forearms','lower back'],BB,[2,2,3,5],
-    hingePath(innerGrip,42,.35,.486,.25,33).reverse(),
+    loadedHinge(.35,33,50,.445,.25,.145,.154).reverse(),
     'Take a comfortably wide stance with the toes turned out. Grip the bar between the knees, hands under the shoulders.',
     'Keep knees tracking outward and press through the whole foot. Guide the bar close to the body, finish tall and lower steadily.',
     air.brace,'Avoid forcing an extreme stance or letting the knees collapse inward.','Use a light kettlebell between the feet and shorten the range.',{angle:34,aliases:['Sumo deadlift (Barbell)']}),
@@ -110,17 +129,17 @@ export const gymHinge=[
     'Flatten your back comfortably, brace, and stand by pushing through both feet. Lower the whole frame evenly to a quiet stop.',
     air.brace,'Keep your hands centred so neither end tips. Avoid shrugging at the top.','Use the empty trap bar with high handles or two light dumbbells.',{angle:54,aliases:['Hex bar deadlift','Trap-bar deadlift']}),
   ex('Kettlebell deadlift',hinge,['quads','abs','forearms'],KB,[1,1,3,8],
-    hingePath(bellGrip,47,.239,.55,.293,23).reverse(),
+    loadedHinge(.239,23,50,.464,.293,.074,.106).reverse(),
     'Set a kettlebell between your arches. Push the hips back, bend the knees, then take the handle in both hands.',
     'Draw the shoulders away from the ears. Stand up with the bell close and set it back between your shoes after each rep.',
     air.brace,'The bell travels up and down, without swinging. Stop before your back rounds.','Raise the bell on a stable platform and use a lighter load.',{angle:53,aliases:['KB deadlift']}),
   ex('Romanian deadlift',hinge,['lower back','forearms','upper back'],BB,[2,1,3,8],
-    hingePath(barGrip,56,.15,.723,.344,7),
+    loadedHinge(.15,7,56,.723,.344),
     'Stand with a light bar against your thighs. Unlock the knees slightly and keep the shoulders broad.',
     'Push your hips back while the bar skims the legs. Stop at a light pull down the backs of the thighs. Press through the feet to stand.',
     air.brace,'Keep the knee angle nearly constant. Avoid lowering beyond your available hip motion.','Practice an unloaded hip hinge with hands on your hips.',{angle:69,aliases:['RDL','Romanian deadlift (Barbell)','Barbell RDL']}),
   ex('Dumbbell Romanian deadlift',hinge,['forearms','lower back'],DB,[1,1,3,8],
-    hingePath(arms([.11,-1,.025],[.01,-1,-.09]),53,.174,.727,.339,9),
+    loadedHinge(.174,9,53,.727,.339,.228,.159),
     'Hold a dumbbell at the front of each thigh. Soften the knees and keep your feet hip-width apart.',
     'Fold at the hips, sliding both weights down close to the legs. Reverse when the hamstrings tighten gently and stand tall.',
     air.brace,'Keep the weights close enough to brush your legs. Avoid rounding to reach the floor.','End the hinge just above the kneecaps with light weights.',{angle:59,aliases:['DB RDL','Romanian deadlift (Dumbbell)']}),
@@ -139,7 +158,7 @@ export const gymHinge=[
     'Hinge with the right leg trailing. Guide the weight toward your left shin, keeping your pelvis square. Push through the left foot to return.',
     air.brace,'Stay within a range where the ankle stays steady. Avoid twisting toward the bell.','Practice the single-leg hinge without a load.',{...one,angle:62,aliases:['Single leg RDL (Dumbbell)']}),
   ex('Rack pull',['glutes','hamstrings','traps'],['forearms','lower back'],rack,[2,3,3,6],
-    hingePath(arms([.16,-1,-.12],[.1,-1,-.08]),38,.17,.708,.239,9).reverse(),
+    loadedHinge(.17,9,38,.68,.29,.276,.174).reverse(),
     'Set a light bar on level rack pins just below the knees. Stand close, hinge the hips back and grip just outside your legs.',
     'Brace with straight arms and stand tall, keeping the bar over midfoot. Hinge back to lower it to both pins simultaneously.',
     air.brace,'Check both pins before lifting. Avoid overloading the short range or arching at lockout.','Raise the pins slightly or rehearse with an empty bar.',{angle:66}),
@@ -162,7 +181,7 @@ export const gymHinge=[
     'Hinge your hips back and let the rope travel between your thighs. Push through both feet to bring the hips under your ribs.',
     air.brace,'Use a light enough load to stay balanced. Keep the arms long and do not lean back at the finish.','Practice a bodyweight good morning.',{angle:58}),
   ex('45-degree back extension',['glutes','hamstrings','lower back'],['abs'],machine,[2,2,2,10],hipExtension,
-    'Adjust the angled station so the pad ends just below the hip creases and your feet are secure. Cross your arms.',
+    'Adjust the angled station so the pad ends just below the hip creases and your feet are secure. Hold your hands together near your chest.',
     'Fold from the hips with a neutral spine, then extend the hips until torso and legs form one line. Return under control.',
     'Exhale up to the straight line. Breathe in as you hinge.','Keep the movement at the hips. Stop in line with the legs rather than arching beyond them.','Limit the range and keep your hands on the support handles.',{position:'prone',support:'thigh',angle:72,aliases:['Hyperextension','Roman chair back extension']}),
   ex('Glute bridge',['glutes'],['hamstrings','abs'],[],[1,1,3,12],
@@ -192,11 +211,11 @@ export const gymHinge=[
     'Exhale on the lift and press-out. Breathe in as the hips lower.','Open from the hips without rolling the feet onto their outer edges.','Skip the band and practice a regular bridge.',{...floor,angle:23}),
   ex('Hip thrust',['glutes'],['hamstrings','quads','abs'],['bench'],[1,2,3,10],
     [0,.5,1].map(t=>hipThrust(t)),
-    'Brace a padded bench against a wall. Sit on the floor with the lower edges of your shoulder blades against it and knees bent.',
+    'Secure a padded, non-slip bench so it cannot tip or slide. Sit on the floor with shoulder blades at its edge and knees bent.',
     'Pivot around the bench and raise the hips. At the top, aim for a line from shoulders to knees. Lower without sliding the bench.',
     'Exhale while driving upward. Inhale on the controlled descent.','Keep the chin softly tucked and ribs down. Do not support the load on your neck.','Use a floor glute bridge.',{...floor,contacts:['feet','hips','hands','knees','shins'],support:'upper-back',angle:69,aliases:['Hip thrust (Bodyweight)']}),
   ex('Dumbbell hip thrust',['glutes'],['hamstrings','quads'],['bench','dumbbells'],[2,2,3,10],
-    [0,.5,1].map(t=>({...hipThrust(t),...reach([-.09,.128-.55*cs(55+35*t),.55*sn(55+35*t)-.05],[1,-.2,0]),hand:[[0,-.17,1],[0,-.17,1]] as [V,V]})),
+    [0,.5,1].map(t=>({...hipThrust(t),...reach([-.09,.203+.045*(1-t)-.55*cs(55+35*t),.55*sn(55+35*t)-.038-.01*(1-t)],[1,-.2,0]),hand:[[0,-.17,1],[0,-.17,1]] as [V,V]})),
     'Use a secured bench under your shoulder blades. Hold one padded, light dumbbell across your hip creases with both hands.',
     'Keep the weight stable and press through both feet. Raise the hips to align your waist with the shoulders and knees, then lower.',
     air.brace,'Do not balance a loose weight on your pelvis. Keep the load clear of your abdomen.','Remove the weight and practice the bodyweight hip thrust.',{...floor,contacts:['feet','hips','hands','knees','shins'],support:'upper-back',angle:57,aliases:['Hip thrust (Dumbbell)']}),
@@ -205,7 +224,7 @@ export const gymHinge=[
     'Lie on your back with both heels on a folded towel on a smooth surface. Keep your knees slightly bent and lift the hips a little.',
     'Draw the heels toward your hips while maintaining a low bridge. Slowly slide the heels away and stop before the knees straighten completely.',
     'Exhale as the heels draw in. Take a long breath in as you lengthen the legs.','Control the outward slide and keep shoulders heavy. Stop if your hamstrings cramp.','Slide only a hand-length or rest the hips between reps.',{...floor,angle:72,aliases:['Slider leg curl','Sliding hamstring curl']}),
-  ex('Stability ball leg curl',['hamstrings','glutes'],['abs','calves'],['ball'],[2,3,2,8],
+  ex('Stability ball leg curl',['hamstrings','glutes'],['abs','calves'],['stability ball'],[2,3,2,8],
     [0,.5,1].map(t=>hamCurl(t,'ball')),
     'Lie face up with heels on a stable exercise ball. Rest your arms wide for balance and lift your hips just clear of the floor.',
     'Dig the heels into the ball to roll it toward you as your knees bend. Roll it away slowly, keeping the pelvis level.',
@@ -229,5 +248,5 @@ export const gymHinge=[
   ex('Side-lying inner thigh lift',['adductors'],['obliques'],[],[1,3,2,12],sideIn.map(reverse),
     'Lie on your left side with the left leg long. Bend the right leg and place that foot on the ground in front of you. Support your head.',
     'Lift the lower, straight left leg toward the upper knee. Pause, then lower to a gentle tap without leaning forward.',
-    'Exhale as the inner thigh lifts. Inhale as it lowers.','Avoid rolling onto your back or using momentum.','Make the lift only a few centimetres high.',{...one,position:'side-lying',contacts:[...side,'head','shoulders'],angle:42,aliases:['Lying hip adduction']}),
+    'Exhale as the inner thigh lifts. Inhale as it lowers.','Avoid rolling onto your back or using momentum.','Make the lift only a few centimetres high.',{...one,position:'side-lying',contacts:[...side,'head','shoulders','abdomen'],angle:42,aliases:['Lying hip adduction']}),
 ]

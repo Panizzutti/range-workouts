@@ -49,6 +49,13 @@ function chair(c:PropContext) {
     if(e.support==='hip') y-=.004
     if(e.support==='thigh') z+=.032
     if(e.id==='lo-chair-towel-thigh') z-=.023
+  }else if(e.support==='calf'){
+    x=rest[0]
+    z=shoe[2]-.064
+    y=shoe[1]-.061
+    width=.594
+    depth=.385
+    rail=y+.383
   }else if(supported){
     const a=mix(palm(first,l),palm(first,r)), b=mix(palm(last,l),palm(last,r))
     const pt=mix(a,b)
@@ -100,8 +107,23 @@ function platform(c:PropContext) {
   const toe=first[`toe${support}`]
   const stand=mix(shoe,toe,.5)
   let x=stand[0], y=shoe[1]-.085, z=stand[2], width=.46,depth=.385
+  if(c.gear('bench')&&e.support==='supine'){
+    const [hx,hy,hz]=first.hip
+    width=.574
+    depth=1.124
+    y=hy-.113
+    z=hz+.079-depth*.5
+    shape([width,.066,depth],[hx,y-.033,z],grip)
+    shape([width-.012,.014,depth-.012],[hx,y-.071,z],trim)
+    for(const s of [-1,1]){
+      const zz=z+s*(depth*.5-.098)
+      shape([.094,y-.071,.062],[hx,(y-.071)*.5,zz],enamel)
+      rod([hx-width*.45,.023,zz],[hx+width*.45,.023,zz],.024,dark)
+    }
+    return
+  }
   if(c.gear('bench')){
-    y=Math.min(shoe[1],toe[1])-.034
+    y=c.standing?shoe[1]-.044:Math.min(shoe[1],toe[1])-.034
     width=.74
     depth=.346
     z-=.042
@@ -180,8 +202,8 @@ function strap(c:PropContext) {
   const width=towel?.057:.028
   const color=towel?0x96c8c0:webbing
   const quad=e.id.includes('quad')
-  const rightOnly=e.id==='lo-strap-outer'
-  const leftOnly=quad||e.id==='lo-strap-adductor'
+  const rightOnly=e.id==='lo-strap-outer'||e.id==='lo-pretzel-quad'
+  const leftOnly=!rightOnly&&(quad||e.id==='lo-strap-adductor')
   const gripA=rightOnly?b:a, gripB=leftOnly?a:b
   const center=thigh?mix(j[`thigh${l}`],knee,.729):quad?mix(ankle,toe,.143):mix(ankle,toe,.753)
   const normal=thigh?scale(UP,-1):quad?norm(sub(center,gripA)):sole

@@ -75,7 +75,7 @@ export const forward = arms([.05,-.05,1],[-.02,.08,1])
 export const reachUp = arms([.18,1,.04],[.06,1,.1])
 export const hips = arms([.6,-1,-.12],[-.6,-.87,.33],[-.1,-1,.2])
 export const backRack = arms([.53,-.82,-.5],[.17,.98,.18])
-export const frontRack = arms([.28,-.132,1],[.21,.46,-1],[.08,.67,-.75])
+export const frontRack = arms([.21,-.897,1],[.6,1.1,-1],[.06,.676,.737])
 export const crossChest = arms([.13,-1,.39],[-.9,.86,.27],[-1,.35,0])
 export const chairLegs = legs([.09,-.03,1],[0,-1,.04],toes(6))
 export const sit: Pose = {...chairLegs,...relax}
@@ -87,12 +87,21 @@ export function planted(width:number, height:number, sitBack:number, out:number,
   const [thigh,shin]=solve([width-.095,-height,sitBack],toes(kneeTurn))
   return {...legs(thigh,shin,toes(out)),offset:[0,0,-sitBack]}
 }
+// The mesh has a flatter toe box than the sole proxy used by the viewer.
+// On a raised heel, the lowest point moves from the sole to the toe cap.
+export function shoeHeight(heel:number){
+  return Math.max(.09,.087*cs(heel)+.198*sn(heel)+.014*Math.max(0,(heel-70)/20))
+}
+export function hipHeight(p:Pose,y:number):Pose{
+  const [x,,z]=p.offset??[0,0,0]
+  return {...p,offset:[x,y-joints({...p,offset:[x,0,z]}).hip[1],z]}
+}
 // Displacements are relative to the original ankle positions. Front and back
 // offsets from hip centre are specified by the caller on each frame.
 export function stride(h:number, fore:number, back:number, heel=56, lateral=.04, height=0, step=0): Pose {
   const [l,s]=solve([lateral,-h+step,fore],[.06,0,1])
-  const [r,t]=solve([-lateral,-h+height+.14*sn(heel),back],[0,0,1])
-  return {thigh:[l,r],shin:[s,t],foot:[front,toes(-4,heel)],offset:[0,0,-fore]}
+  const [r,t]=solve([-lateral,-h+height+shoeHeight(heel)-.09,back],[0,0,1])
+  return hipHeight({thigh:[l,r],shin:[s,t],foot:[front,toes(-4,heel)],offset:[0,0,-fore]},h+.09)
 }
 export function seatSquat(h:number, back:number, pitch:number, width=.2, turn=18): Pose {
   return {...planted(width,h,back,turn),...torso(pitch)}

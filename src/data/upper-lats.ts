@@ -1,12 +1,16 @@
 import {
   exercise as e, arms, restR, reach, front, chair, chairOpts, one, flow, wallOpts, body, pair,
   stride, hipR, back, supineOpts, doorOpts, seated, kneel, kneelOpts, type Limb, quadOpts,
-  sideOpts, onSide, seatedOpts, sit, heels, aim, plant, plantedReach, up
+  sideOpts, onSide, seatedOpts, sit, heels, aim, plant, plantedReach, up, groundedHands
 } from './upper-poses'
 import type { Pose, V, Contact } from './types'
 
 const armSky:Limb = [[.1,1,.21],[-.14,.91,.11]]
-const arc = (b:number,t=0) => ({...stride,...body(arms(armSky,hipR),0,b,t)})
+const arc = (b:number,t=0,h=0,arm:Limb=armSky) => {
+ const p=body(arms(arm,hipR),h,b,t)
+ const other=aim(p,[-.213,.093,.076],[-1,-.38,-.24],[.021,-.93,.085],-1)
+ return {...stride,...p,...arms([p.arm![0],p.elbow![0],p.hand![0]],other)}
+}
 const joinHigh = (a:number) => arms(reach([.046,.49,a],[1,.09,.13],[-.35,.93,-.02]))
 const wristCatch=arms([[-.055,1,.11],[-.37,.94,.06],[-.31,1,.03]],reach([-.01,.514,.091],[-1,.3,.04],[.87,.49,-.13],-1))
 const stagger:Pose={thigh:pair([.05,-1,-.19],[-.09,-1,.29]),shin:pair([.03,-1,-.23],[-.04,-1,.13])}
@@ -39,14 +43,14 @@ const kneelBow = (h:number,fold:boolean) => {
   z=.676-.55*Math.sin(a)-d
  }
  return {...kneel({},h),offset:[0,0,z] as V,thigh:pair([0,-Math.sqrt(.45**2-z*z),-z]),
-   ...arms(fold?[[0,y,d],[-.21,1,-.12+z*2.7],[-.18,.88,-.54]]:[[0,y,d],[.02,-.026,1],front])}
+   ...arms(fold?[[0,y,d],[-.21,1,-.043+z*2.7],[-.18,.88,-.54]]:[[0,y,d],[.02,-.026,1],front])}
 }
-const lowBow = (h:number,q:number,d:number) => ({
- ...kneel({},h),...arms([[.05,d,1],[.02,d+.08,1],front]),thigh:pair([.06,-1,q])
-})
+const lowBow = (h:number,q:number,z:number,wide=false) => groundedHands({
+ ...kneel({},h),thigh:pair([wide?.369:.06,-1,q])
+},.226,z)
 const childContacts:Contact[]=['feet','knees','shins','hands','forearms','elbows','head']
 const foldedBody = (h:number,b=0):Pose => ({
- ...heels,...body({},h,b),...arms([[-b*.017,-.29,1],[-b*.022,-.19,1],[ -b*.02,-.05,1]],
+ ...heels,...body({},h,b),offset:[0,0,-.389],...arms([[-b*.017,-.29,1],[-b*.022,-.19,1],[ -b*.02,-.05,1]],
     [[-b*.017,-.29,1],[-b*.022,-.19,1],[-b*.02,-.05,1]]),
  thigh:pair([.41,-.43,1]),curve:-.026
 })
@@ -54,7 +58,7 @@ const bar = (a:number) => ({...body({},a),...arms([[.18,1,.29],[.19,1,.25],[.18,
 const seatBend=(a:number) => chair(arms(armSky,[[-.05,-1,.05],[0,-1,.04],front]),0,a)
 const diagonalSeat=(a:number) => {
  const p=chair({},25,0,-a)
- return {...p,...arms(aim(p,[-.074,.095,.34],[1,.36,.19],[-.84,-.49,.12]),[[-.05,-1,.07],[-.24,-1,.21],[0,-1,.22]])}
+ return {...p,...arms(aim(p,[-.074,.12,.34],[1,.36,.19],[-.84,-.17,.12]),[[-.05,-1,.07],[-.24,-1,.21],[0,-1,.22]])}
 }
 const stretchSlide=(a:number) => {
  const p=sit({},0,a)
@@ -62,7 +66,7 @@ const stretchSlide=(a:number) => {
  return {...p,...arms([l.arm![0],l.elbow![0],l.hand![0]],aim(p,[-.316-.008*a,-.051,.017],[-.63,.1,-1],[-.88,-.41,.2],-1))}
 }
 const longLine=(b:number) => ({...onSide(arms([[.14,1,.21],[-.03,1,.17]], [front])),
-  spine:[-1,.15,b],thigh:pair([1,-.02,.17],[.84,-.015,.63]),shin:pair([1,0,.03],[.89,.01,-.56])} as Pose)
+  spine:[-1,.15,b],thigh:pair([1,-.207,-.05],[.84,-.015,.63]),shin:pair([1,-.202,-.025],[.89,.01,-.56])} as Pose)
 const lateralRelease=(a:number) => ({
   ...body({},0,-a),...arms([[.09,.93,.58],[-.26,.9,.42]],hipR)
 })
@@ -90,19 +94,19 @@ export const latExercises=[
     'Keep the arms separate and lift only one arm at a time.',
     {...one,angle:21,rarity:2,aliases:['Standing lat stretch']}),
   e('diagonal-lat','Overhead diagonal lat reach','lats',['upper back','obliques'],
-    [arc(0),arc(12,-18),{...stride,...body(arms([[-.19,.94,.4],[-.17,.86,.49]],hipR),13,14,-23)}],
+    [arc(0),arc(12,-18),arc(14,-23,13,[[-.19,.94,.4],[-.17,.86,.49]])],
     'Raise one arm in front of the ear with the other hand resting at the waist. Stand with feet a little wider than hips.',
     'Reach the high hand across on a forward diagonal as you tip and rotate the ribs slightly away from that side. Feel a line from the armpit toward your back pocket.',
     'Keep both feet down. Avoid collapsing your chest or forcing the shoulder to your ear.',
     'Reach at eye level and omit the turn.',
-    {...one,angle:31,rarity:4}),
+    {...one,angle:31,rarity:4,aliases:['Standing cross-body overhead reach']}),
   e('split-sky','Staggered overhead reach',['lats','obliques'],'hip flexors',
     [{...stagger,...arms([[.24,.68,.8]],hipR)},{...stagger,...body(arms(armSky,hipR),0,11)}],
     'Step one foot slightly back, keeping both feet flat. Bring the arm on that side forward and up.',
     'Reach away from the back heel through your fingertips. Move a little across the crown of the head, keeping the pelvis level.',
     'Stay in a short, steady stance. Do not lean back or force the rear heel downward.',
     'Place feet side by side and keep the high hand at forehead level.',
-    {...one,angle:35,rarity:3}),
+    {...one,angle:35,rarity:3,aliases:['Split stance lat stretch']}),
   e('wall-lat','Wall lat stretch','lats',['shoulders','upper back'],
     [standingHinge(33,0,0,true),standingHinge(50,0,-.074,true),standingHinge(67,0,-.128,true)],
     'Face a wall with your hands near shoulder height. Step back enough to hinge at the hips and soften your knees.',
@@ -116,14 +120,14 @@ export const latExercises=[
     'Hinge back gently, then allow your ribs to drift slightly away from the supported arm. Reach long under the armpit.',
     'Keep your hips level and your palm light. Stop if your shoulder feels unstable.',
     'Keep both hands on the wall and hinge straight back.',
-    {...one,...wallOpts,angle:63,rarity:3}),
+    {...one,...wallOpts,angle:63,rarity:3,aliases:['One-arm wall lat stretch']}),
   e('wall-diagonal','Cross-wall reach','lats',['upper back','shoulders'],
     [frontCorner(.083),frontCorner(-.093)],
     'Face a wall with one hand a little above your eyes. Rest the other hand near your waist.',
     'Glide the high hand diagonally toward the opposite side while keeping your hips facing forward. Pause briefly, then glide back.',
     'Use a light touch on a smooth surface and stay below any uncomfortable overhead angle.',
     'Lower the hand to chest height and slide horizontally.',
-    {...one,...flow,...wallOpts,angle:27,rarity:4}),
+    {...one,...flow,...wallOpts,angle:27,rarity:4,aliases:['Diagonal wall slide']}),
   e('door-lat','High doorframe lat stretch','lats',['shoulders','obliques'],
     [{...plant(0,0,.2),...arms([[.53,1,.43],[.38,1,.31]],hipR)},
      {...plant(-.143,0,.1),...body({},11,12),...arms([[.69,.96,.53],[.76,.94,.44]],hipR)}],
@@ -131,28 +135,28 @@ export const latExercises=[
     'Move your ribs a little away from the frame as your hips drift back. Hold your own weight and feel the side below the raised arm lengthen.',
     'Do not hang from the frame or pull on the door. Avoid lifting the hand through a pinch.',
     'Place the hand just above your shoulder and stay upright.',
-    {...one,...doorOpts,angle:26,rarity:3}),
+    {...one,...doorOpts,angle:26,rarity:3,aliases:['Doorway lat stretch']}),
   e('chair-lat','Chair-back lat hinge','lats',['upper back','shoulders'],
     [standingHinge(40,0,0,false),standingHinge(55,0,-.14,false),standingHinge(69,0,-.29,false)],
     'Set a stable, non-rolling chair on a nonslip surface. Place both hands lightly on the backrest and walk your feet back a little.',
     'Send your hips back with knees soft, letting your chest lower between your arms. Keep a long line from tailbone to fingertips.',
     'Avoid hanging your body weight on the chair. Make sure it cannot move or tip.',
     'Keep your knees comfortably bent and your chest higher.',
-    {gear:['chair'],support:'chair-back',angle:58,rarity:2}),
+    {gear:['chair'],support:'chair-back',angle:58,rarity:2,aliases:['Standing chair lat stretch','Chair prayer hinge']}),
   e('chair-lat-diagonal','Chair-back diagonal reach',['lats','upper back'],'obliques',
     [standingHinge(40,0,0,false,true),standingHinge(59,12,-.215,false,true)],
     'Stand slightly off center behind a sturdy chair. Set one hand on the middle of its backrest and let the other hand rest near your thigh.',
     'Hinge slowly away from the working hand. Angle your rib cage a little to the side so the hand lies in front of the opposite shoulder.',
     'Keep the chair steady with a light touch. Avoid rolling your weight onto one foot.',
     'Face the chair squarely, place both hands on it and shorten the hinge.',
-    {...one,gear:['chair'],support:'chair-back',angle:32,rarity:4}),
+    {...one,gear:['chair'],support:'chair-back',angle:32,rarity:4,aliases:['Single arm chair lat stretch']}),
   e('chair-wall-lat','Seated wall hinge','lats',['shoulders','upper back'],
-    [sittingBow(13,.998),sittingBow(37,1.416)],
+    [sittingBow(13,.998),sittingBow(17,1.11),sittingBow(24,1.251),sittingBow(31,1.363),sittingBow(37,1.416)],
     'Sit on a solid chair facing a wall, close enough to rest both hands on it near shoulder height. Plant both feet.',
     'Hinge slightly forward as the arms lengthen. Let the hands slide up just enough for a mild stretch under both arms.',
     'Keep your sitting bones down and elbows soft. Avoid pushing the chair back with your hands.',
     'Choose a taller seat or keep your hands below shoulder height.',
-    {...chairOpts,gear:['chair','wall'],angle:65,rarity:4}),
+    {...chairOpts,gear:['chair','wall'],angle:65,rarity:4,aliases:['Seated wall lat stretch']}),
   e('seated-lat','Seated side reach',['lats','obliques'],'lower back',
     [seatBend(0),seatBend(19)],
     'Sit tall with feet down and one hand beside your hip at the edge of a firm seat. Bring the other hand above your shoulder.',
@@ -166,9 +170,9 @@ export const latExercises=[
     'Allow the working shoulder blade to glide forward as the chest turns toward that knee. Let the low ribs move away from the hand.',
     'Avoid pulling on the knee or forcing your spine into a deep twist.',
     'Use the inside of the opposite thigh as a closer hand target.',
-    {...one,...chairOpts,angle:25,rarity:4,seconds:20}),
+    {...one,...chairOpts,angle:25,rarity:4,seconds:20,aliases:['Chair cross-body back stretch']}),
   e('bench-prayer','Bench prayer stretch','lats',['triceps','upper back'],
-    [kneelBow(61,true),kneelBow(70,true),kneelBow(82,true)],
+    [kneelBow(63,true),kneelBow(70,true),kneelBow(82,true)],
     'Kneel on padding facing a fixed bench. Rest your elbows on top, shoulder-width apart, forearms pointing upward.',
     'Sit your hips back a little, folding the forearms toward your shoulders. Pause where the sides of your chest lengthen.',
     'Avoid pressing on the tips of your elbows or dropping the ribs into a low-back arch.',
@@ -180,16 +184,16 @@ export const latExercises=[
     'Rock the hips back and let the chest move gently toward the space between the arms. Return until your upper arms are comfortably below the ears.',
     'Stay clear of the bench edge and keep the lower ribs tucked. Do not collapse into the joints.',
     'Choose a higher support or make the rock smaller.',
-    {...kneelOpts,...flow,gear:['bench'],support:'forearm',angle:61,level:2,rarity:4}),
+    {...kneelOpts,...flow,gear:['bench'],support:'forearm',angle:61,level:2,rarity:4,aliases:['Forearms on bench lat stretch']}),
   e('puppy','Extended puppy stretch',['lats','shoulders'],'upper back',
-    [lowBow(92,.12,-1),lowBow(108,.21,-.67),lowBow(118,.32,-.44)],
+    [lowBow(92,.12,.797),lowBow(108,.21,.892),lowBow(118,.32,.88)],
     'From hands and knees on a soft surface, walk the hands forward, keeping your knees anchored and hips high.',
     'Send the chest toward the floor only as far as the shoulders allow. Keep your neck long and head comfortably lifted in line with the spine.',
     'Avoid hanging at the shoulders or dropping the belly. Walk the hands back before rising.',
     'Set your forearms on a firm bench and reduce the reach.',
     {...quadOpts,contacts:['feet','shins','knees','hands','forearms'],level:2,angle:67,rarity:2,aliases:['Puppy pose','Anahatasana','Uttana Shishosana']}),
   e('child','Extended child’s pose',['lats','lower back'],['shoulders','upper back'],
-    [lowBow(101,.41,-.77),foldedBody(99)],
+    [lowBow(101,.48,.72,true),foldedBody(99)],
     'Start on hands and knees with knees comfortably apart. Keep the tops of your feet relaxed on a soft surface.',
     'Reach forward and let the hips drift toward the heels. Rest your forehead lightly on the ground or on a folded towel, keeping the nose clear.',
     'Never force a deep knee bend. Keep moving room for the belly and come out if a knee or shoulder hurts.',
@@ -215,28 +219,28 @@ export const latExercises=[
     'Slowly take the raised hand past your forehead toward the floor above your head. Pause as soon as the side of your rib cage starts to lengthen.',
     'Keep your ribs from lifting. Do not force your hand to the floor or rotate the shoulder through a pinch.',
     'Bend your elbow and stop the movement above your eyes.',
-    {...one,...supineOpts,angle:72,rarity:2}),
+    {...one,...supineOpts,angle:72,rarity:2,aliases:['Lying lat reach']}),
   e('side-length','Side-lying lengthener',['lats','obliques'],'shoulders',
     [longLine(.18),longLine(0)],
     'Lie on your side with the head supported on a folded towel. Bend the lower leg slightly and extend the top leg. Reach the top arm beyond your ear.',
     'Gently lengthen in opposite directions through the upper fingertips and the top heel. Let the upper side ribs expand.',
     'Keep the shoulders stacked and avoid twisting backward or forcing the arm overhead.',
     'Keep the high elbow bent with the hand in front of your forehead.',
-    {...one,...sideOpts,gear:['towel'],support:'head',angle:27,rarity:4}),
+    {...one,...sideOpts,gear:['towel'],support:'head',angle:27,rarity:4,aliases:['Side-lying lat stretch']}),
   e('kneeling-side','Tall-kneeling side arc','obliques',['lats','lower back'],
     [kneel(arms(armSky,hipR)),kneel(arms(armSky,hipR),0,16)],
     'Kneel tall with padding under your knees. Place one hand on the waist and bring the other arm above the shoulder.',
     'Lift through the fingertips and let the ribs drift over to the opposite side. Keep the hips centered over your knees.',
     'Stay upright through the breastbone. Do not move into knee discomfort or tilt to the point of losing balance.',
     'Sit on a sturdy chair for the same arc.',
-    {...one,...kneelOpts,angle:10,rarity:3,level:2}),
+    {...one,...kneelOpts,angle:10,rarity:3,level:2,aliases:['Kneeling oblique stretch']}),
   e('overhead-dowel-arc','Dowel side arc',['lats','obliques'],'shoulders',
     [{...stride,...arms([[.34,1,.37]])},{...stride,...body(arms([[.34,1,.38]]),0,17)}],
     'Hold a very light stick overhead and slightly forward with a wide, easy grip. Stand with both heels planted and feet apart.',
     'Tip the stick and upper ribs a little to one side as a unit, then return to vertical. Let the high side lengthen without shifting your hips.',
     'Do not pull the lower end down hard or move the stick behind you. Stop if a shoulder pinches.',
     'Leave out the stick and reach one hand up.',
-    {...one,...flow,gear:['dowel'],angle:16,rarity:4,level:2}),
+    {...one,...flow,gear:['dowel'],angle:16,rarity:4,level:2,aliases:['Stick overhead side bend']}),
   e('bar-lat','Feet-supported bar stretch',['lats','shoulders'],'upper back',
     [bar(0),{...bar(9),thigh:pair([.06,-1,.24]),shin:pair([.04,-1,-.19]),arm:pair([.19,1,.16]),elbow:pair([.19,1,.14])}],
     'Stand beneath a fixed bar low enough to reach without jumping or rising on your toes. Take a light, shoulder-width grip with both feet flat.',
@@ -250,5 +254,5 @@ export const latExercises=[
     'Use a tiny side-to-side shift to vary the gentle contact on the muscle. Release between passes and keep your feet planted.',
     'Avoid the armpit, spine and any bony point on the ribs. Skip this if pressure is uncomfortable.',
     'Remove the ball and do a standing side bend.',
-    {...one,kind:'release',gear:['wall','ball'],support:'back',angle:25,rarity:5,seconds:25}),
+    {...one,kind:'release',gear:['wall','ball'],support:'back',angle:25,rarity:5,seconds:25,aliases:['Lat ball massage']}),
 ]

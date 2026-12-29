@@ -29,7 +29,16 @@ export const leg=(f=3,k=6,t=0,h=0,a=0):Leg=>[
 ]
 export const stand=leg()
 export const chairLeg=leg(90,90)
-export const kneelLeg:Leg=[down,back,[0,-.17,-1]]
+// Resting on the top of a shoe needs less vertical space than a flat sole.
+// The toe joint sits 8 mm above the floor here instead of the solver's 86 mm.
+// Apply only with a grounded knee or thigh. This keeps the supporting shin level.
+export const restingShin:V=[0,-.03,-1]
+export const restingFoot:V=[0,-.247,-1]
+export const kneelLeg:Leg=[down,restingShin,restingFoot]
+export function instepOnFloor(pose:Pose,drop=.078):Pose{
+  const [x,y,z]=pose.offset??[0,0,0]
+  return {...pose, offset:[x,y-drop,z]}
+}
 export const longLeg:Leg=[front,front,up]
 export function bend(f=0,twist=0,side=0):Axes{
   const tf=(v:V)=>pitch(roll(v,-side),f)
