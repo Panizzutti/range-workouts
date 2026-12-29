@@ -3,6 +3,14 @@ import { blank, uid, validateData, type Data } from './model'
 const dbName = 'range-v1',
   storeName = 'profile',
   key = 'device'
+const primaryMarker = dbName + '-primary'
+let fallbackSource: string | null = null
+function markPrimary() {
+  // Only a marker, never a second copy of the user's training history.
+  try {
+    localStorage.setItem(primaryMarker, '1')
+  } catch {}
+}
 let queue = Promise.resolve()
 let fallback = false,
   revision: string | undefined,
@@ -22,6 +30,8 @@ export function rawSnapshot() {
 }
 export async function readData(): Promise<Data> {
   let raw
+  recovery = undefined
+  fallbackSource = null
   try {
     const c = await db()
     try {
@@ -29,16 +39,24 @@ export async function readData(): Promise<Data> {
       ;[raw, revision] = await Promise.all([tx.store.get(key), tx.store.get('revision')])
       await tx.done
       fallback = false
+      if (raw) markPrimary()
     } finally {
       c.close()
     }
   } catch {
     fallback = true
+    // A transient IndexedDB failure must not look like a brand-new account.
+    // If we know an existing profile is there, retry or recover it first.
+    if (localStorage.getItem(primaryMarker)) throw Error('Saved profile temporarily unavailable')
   }
   if (!raw) {
-    const item = localStorage.getItem(dbName)
-    recovery = item
-    raw = item ? JSON.parse(item) : null
+    try {
+      fallbackSource = localStorage.getItem(dbName)
+    } catch (error) {
+      if (fallback) throw error
+    }
+    recovery = fallbackSource
+    raw = fallbackSource ? JSON.parse(fallbackSource) : null
   }
   recovery = raw
   const d = raw ? validateData(raw) : blank()
@@ -60,7 +78,12 @@ export function writeData(data: Data) {
   // Serialize quick taps and reject a stale writer from another window.
   const next = queue.then(async () => {
     if (fallback) {
-      localStorage.setItem(dbName, JSON.stringify(data))
+      if (localStorage.getItem(primaryMarker)) throw Error('Reopen the saved profile first')
+      if (localStorage.getItem(dbName) !== fallbackSource)
+        throw new StorageConflict('Another window changed this profile')
+      const next = JSON.stringify(data)
+      localStorage.setItem(dbName, next)
+      fallbackSource = next
       return
     }
     const c = await db()
@@ -74,6 +97,7 @@ export function writeData(data: Data) {
       const next = uid()
       await Promise.all([tx.store.put(data, key), tx.store.put(next, 'revision'), tx.done])
       revision = next
+      markPrimary()
     } finally {
       c.close()
     }

@@ -561,12 +561,14 @@ export function Confirm({
   action,
   onConfirm,
   onCancel,
+  busy = false,
 }: {
   title: string
   description: string
   action: string
   onConfirm: () => void
   onCancel: () => void
+  busy?: boolean
 }) {
   return (
     <Sheet
@@ -574,10 +576,10 @@ export function Confirm({
       close={onCancel}
       foot={
         <>
-          <button className="secondary" onClick={onCancel}>
+          <button className="secondary" disabled={busy} onClick={onCancel}>
             Cancel
           </button>
-          <button className="primary destructive" onClick={onConfirm}>
+          <button className="primary destructive" disabled={busy} onClick={onConfirm}>
             {action}
           </button>
         </>

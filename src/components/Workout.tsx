@@ -748,7 +748,7 @@ export function Workout({ session: a }: { session: Active }) {
   )
 }
 export function Success({ h }: { h: RecordData }) {
-  const { d, go, save, map, clear, replace, set } = useRange()
+  const { d, go, save, map, clear, replace, set, show, saveError, saving } = useRange()
   // Let the final timer clean up its outgoing speech before announcing the
   // result. Otherwise Safari can immediately cancel the completion cue.
   useEffect(() => {
@@ -793,8 +793,22 @@ export function Success({ h }: { h: RecordData }) {
           <Check size={29} />
         </div>
         <h2>{h.name}</h2>
-        <p>Saved on this device</p>
+        <p role="status">
+          {saveError
+            ? 'Workout not yet saved'
+            : saving
+              ? 'Saving on this device…'
+              : 'Saved on this device'}
+        </p>
       </div>
+      {saveError && (
+        <>
+          <Message warn>{saveError}</Message>
+          <button className="primary more" onClick={() => show({ kind: 'backups' })}>
+            Back up unsaved changes
+          </button>
+        </>
+      )}
       <div className="stats-strip">
         <div>
           <b>{longTime(h.seconds)}</b>

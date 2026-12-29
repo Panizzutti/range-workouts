@@ -46,6 +46,10 @@ export type RangeContext = {
   offlineReady: boolean
   offlineDetail: string
   retryCache: () => void
+  saving: boolean
+  saveError: string
+  retrySave: () => void
+  restoreProfile: (data: Data) => Promise<void>
   query: { muscles?: Muscle[]; prompt?: string; options?: Options }
 }
 export const AppContext = createContext<RangeContext | null>(null)

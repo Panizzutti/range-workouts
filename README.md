@@ -25,6 +25,8 @@ These previews use the app’s actual 3D mesh, poses and cues. The app also lets
 
 Keep the app visible while training. The screen wake lock depends on iOS, battery settings and browser support. Range pauses when hidden so an interruption cannot silently complete your session. If the device suspends playback, open Range and tap Resume. If WebGL is unavailable, the pose viewer keeps the joint animation and controls available.
 
+At the end of a session, wait for **Saved on this device**. If the browser runs out of storage or another window has changed the profile, use **Back up unsaved changes** before closing that window. Save both profiles separately if you need changes from each one. A failed restore leaves the active profile in place.
+
 Safari and a Home Screen installation may keep separate data. Use the same icon each day. Back up before removing the app, clearing Safari data, changing devices or changing where you open Range. Storage can be evicted if space runs low. Reopen online and use **Settings → Offline & iPhone setup** to repair a missing download. If an update is waiting, close all Range windows after training and reopen.
 
 ## Try a session

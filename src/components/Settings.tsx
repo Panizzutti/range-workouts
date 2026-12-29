@@ -19,7 +19,7 @@ import { useMemo, useState, type ChangeEvent } from 'react'
 import { ping, prepareAudio, say } from '../audio'
 import { strongCSV, toCSV } from '../history'
 import { day, formatDay, validateData, weightUnits, type Data, type Prefs, type Unit } from '../model'
-import { copyText, readBackup, shareFile, storageLabel } from '../persistence'
+import { copyText, readBackup, shareFile, storageLabel, StorageConflict } from '../persistence'
 import { useRange } from '../store'
 import {
   Confirm,
@@ -175,7 +175,7 @@ export function Settings() {
         <MenuRow
           icon={HeartPulse}
           title="Training tips & privacy"
-          copy={storageLabel() + ' · Range 1.2.1'}
+          copy={storageLabel() + ' · Range 1.2.2'}
           onClick={() => show({ kind: 'about' })}
         />
         <MenuRow
@@ -300,10 +300,12 @@ export const handleText = async (ev: ChangeEvent<HTMLInputElement>) => {
   return file.text()
 }
 export function Backups() {
-  const { d, map, show, set, toast, go } = useRange()
+  const { d, map, show, set, toast, go, saveError, retrySave, restoreProfile } = useRange()
+  const [restoring, lock] = useState(false)
   const [review, load] = useState<Data | null>(null),
     [error, fail] = useState('')
   const [confirm, ask] = useState(false)
+  const count = (n: number, label: string) => n + ' ' + label + (n === 1 ? '' : 's')
   async function save(json: boolean) {
     fail('')
     const when = Date.now()
@@ -340,6 +342,14 @@ export function Backups() {
   }
   return (
     <Sheet title="Backup & restore" back>
+      {saveError && (
+        <>
+          <Message warn>{saveError}</Message>
+          <button className="secondary more" onClick={retrySave}>
+            Retry local save
+          </button>
+        </>
+      )}
       <Message>
         Your data lives on this device. Save a copy to Files or iCloud Drive, especially before clearing
         the app or changing phones.
@@ -349,14 +359,11 @@ export function Backups() {
         <MenuRow
           icon={FileDown}
           title="Save full backup"
-          copy={
-            d.history.length +
-            ' sessions · ' +
-            d.saved.length +
-            ' routines · ' +
-            d.measures.length +
-            ' measurements'
-          }
+          copy={[
+            count(d.history.length, 'session'),
+            count(d.saved.length, 'routine'),
+            count(d.measures.length, 'measurement'),
+          ].join(' · ')}
           onClick={() => void save(true)}
         />
         {d.history.length > 0 && (
@@ -385,8 +392,9 @@ export function Backups() {
             {review.lastBackup ? 'Backup from ' + formatDay(review.lastBackup, true) : 'Range backup'}
           </h3>
           <p>
-            {review.history.length} sessions, {review.saved.length} routines, {review.custom.length}{' '}
-            custom exercises and {review.measures.length} measurements.
+            {count(review.history.length, 'session')}, {count(review.saved.length, 'routine')},{' '}
+            {count(review.custom.length, 'custom exercise')} and{' '}
+            {count(review.measures.length, 'measurement')}.
           </p>
           <button className="primary more" onClick={() => ask(true)}>
             Restore backup
@@ -403,12 +411,28 @@ export function Backups() {
         <Confirm
           title="Replace local data?"
           description="This replaces your workouts, routines, measurements and settings on this device. Save a backup first if you need to keep them."
-          action="Replace data"
-          onCancel={() => ask(false)}
-          onConfirm={() => {
-            set(review)
-            go('today')
-            toast('Backup restored')
+          action={restoring ? 'Restoring…' : 'Replace data'}
+          busy={restoring}
+          onCancel={() => {
+            if (!restoring) ask(false)
+          }}
+          onConfirm={async () => {
+            if (restoring) return
+            lock(true)
+            try {
+              await restoreProfile(review)
+              go('today')
+              toast('Backup restored')
+            } catch (err) {
+              fail(
+                err instanceof StorageConflict
+                  ? 'A different window changed this profile. Your backup was not applied. Export any unsaved changes and reload before restoring.'
+                  : 'Could not save this backup. Your profile is unchanged. Check available storage and try again.',
+              )
+            } finally {
+              lock(false)
+              ask(false)
+            }
           }}
         />
       )}

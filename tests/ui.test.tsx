@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto'
 import { JSDOM } from 'jsdom'
+import { openDB } from 'idb'
 import assert from 'node:assert/strict'
 import { after, afterEach, test } from 'node:test'
 const dom = new JSDOM('<!doctype html><html lang="en"><body></body></html>', {
@@ -278,6 +279,7 @@ test('gym logger saves the set and previous load with one tap', async () => {
   render(<Application initial={d} />)
   click(text(/Log set/))
   await screen.findByText('Session complete')
+  await screen.findByText('Saved on this device')
   await pendingWrites()
   const saved = await readData()
   assert.equal(saved.session, null)
@@ -307,6 +309,55 @@ test('manual builder adds, reorders, customizes and saves', async () => {
   assert.equal(saved.saved[0].name, 'Between calls')
   assert.equal(saved.saved[0].items[0].ex, 'lo-standing-hamstring')
   assert.equal(saved.saved[0].items[0].secs, 35)
+})
+test('a workout with a save conflict offers a recoverable export and never reports a successful save', async () => {
+  const existing = await readData()
+  const store = await openDB('range-v1', 1)
+  await store.put('profile', uid(), 'revision')
+  store.close()
+  const d = blank()
+  d.prefs.sounds = false
+  d.prefs.speech = false
+  d.session = begin(
+    {
+      id: uid(),
+      name: 'Unsaved test',
+      items: [{ ...toItem(library.get('gym-bench-press')!), sets: 1 }],
+    },
+    d.prefs,
+  )
+  render(<Application initial={d} />)
+  click(text(/Log set/))
+  assert.ok(await screen.findByText('Workout not yet saved'))
+  assert.equal(screen.queryByText('Saved on this device'), null)
+  click(dialog().getByText('Back up unsaved changes'))
+  assert.ok(dialog().getByText('Save full backup'))
+  assert.ok(dialog().getByText('Retry local save'))
+  assert.ok(dialog().getByText(/1 session ·/))
+  assert.deepEqual((await readData()).history, existing.history)
+})
+test('file restore checks the stored revision before replacing the active profile', async () => {
+  const existing = await readData()
+  const data = { ...blank(), saved: [daily] }
+  open()
+  click(button('Settings'))
+  click(dialog().getByText('Backup & restore'))
+  fireEvent.change(dialog().getByLabelText('Choose Range backup'), {
+    target: { files: [{ size: 1024, text: async () => JSON.stringify(data) }] },
+  })
+  click(await dialog().findByText('Restore backup'))
+  const store = await openDB('range-v1', 1)
+  await store.put('profile', uid(), 'revision')
+  store.close()
+  click(dialog().getByText('Replace data'))
+  await screen.findByText(/Your backup was not applied/)
+  assert.equal(screen.queryByText('Backup restored'), null)
+  assert.deepEqual((await readData()).saved, existing.saved)
+  click(dialog().getByText('Restore backup'))
+  click(dialog().getByText('Replace data'))
+  assert.ok(await screen.findByText('Backup restored'))
+  assert.deepEqual((await readData()).saved, [daily])
+  assert.ok(text('My routines'))
 })
 test('progress records a side-specific mobility measure on the device', async () => {
   open()

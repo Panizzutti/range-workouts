@@ -23,5 +23,6 @@ This is a manual test plan for a physical device. Record the model, iOS version,
 - Paste a two-movement log with one side specified. Inspect review and date. Switch kg/lb and compare loads. Record the same mobility measurement twice, switch units and inspect the graph.
 - Schedule weekly across a daylight-saving boundary. Check the same local weekday and verify that scheduling again produces no duplicate.
 - Export a JSON backup to Files. Review it in a separate test installation before replacing that profile. Check counts, notes, measurements, settings, schedule and any paused timer. Try a broken copy and ensure the profile stays unchanged.
+- In two test windows sharing the same browser storage, edit a routine in one window and complete a set in the older window. Check that the older copy offers a backup and does not report a successful save. Save the copy before reloading. Check the same conflict during a restore.
 - Share a guide and a routine. Open them on another phone. Check that they omit personal history, notes and numeric weights and that the other phone's exclusions still apply.
 - Confirm an anonymous visitor can use local features and cannot invoke the paid API. Once provisioned, check the signed-in owner flow and the opt-in seven-day summary separately.

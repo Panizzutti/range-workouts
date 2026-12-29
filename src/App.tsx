@@ -25,7 +25,7 @@ import { streak } from './history'
 import { day, lastSet, toggle, withCustom, type Data, type Routine } from './model'
 import { useOffline } from './offline'
 import { StorageConflict, rawSnapshot, readBackup, readData, shareFile, writeData } from './persistence'
-import { begin } from './session'
+import { begin, pause } from './session'
 import { prefix, readRoutineLink } from './sharing'
 import { AppContext, type Page, type RangeContext, type View } from './store'
 
@@ -84,6 +84,7 @@ const tabs = [
 const fromHash = (): Page => tabs.find((t) => t.id === location.hash.slice(1))?.id ?? 'today'
 export function Application({ initial }: { initial: Data }) {
   const [d, set] = useState(initial)
+  const [persisted, confirmed] = useState(initial)
   const [page, navigate] = useState<Page>(fromHash)
   const [query, filter] = useState<RangeContext['query']>({})
   const [views, stack] = useState<View[]>([])
@@ -175,20 +176,34 @@ export function Application({ initial }: { initial: Data }) {
     let live = true
     writeData(d)
       .then(() => {
-        if (live) warn('')
+        if (live) {
+          confirmed(d)
+          warn('')
+        }
       })
       .catch((e) => {
-        if (live)
+        if (live) {
+          announce('')
           warn(
             e instanceof StorageConflict
               ? 'Changes in another window. Export this copy, then reload to see the latest saved data.'
               : 'Storage unavailable. Save a backup now to keep your changes.',
           )
+        }
       })
     return () => {
       live = false
     }
   }, [d])
+  // Keep the current profile visible if restoring fails. The revision check
+  // must succeed before a replacement becomes the active in-memory profile.
+  const restoreProfile = async (data: Data) => {
+    await writeData(data)
+    seen.current = data
+    confirmed(data)
+    warn('')
+    set(data)
+  }
   useEffect(() => {
     const checkDay = () => setToday(day())
     const handle = () => {
@@ -267,12 +282,26 @@ export function Application({ initial }: { initial: Data }) {
     favorite,
     toast,
     query,
+    saving: persisted !== d && !error,
+    saveError: error,
+    retrySave: () => {
+      warn('')
+      set((current) => ({ ...current }))
+    },
+    restoreProfile,
     ...offline,
   }
   return (
     <AppContext.Provider value={value}>
       {error && (
-        <button className="unsaved" onClick={() => show({ kind: 'backups' })}>
+        <button
+          className="unsaved"
+          onClick={() => {
+            if (d.session && !d.session.pausedAt)
+              set((s) => (s.session && !s.session.pausedAt ? { ...s, session: pause(s.session) } : s))
+            show({ kind: 'backups' })
+          }}
+        >
           <TriangleAlert size={18} />
           {error}
         </button>

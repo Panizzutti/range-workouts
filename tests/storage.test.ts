@@ -20,6 +20,7 @@ Object.defineProperty(globalThis, 'localStorage', {
   value: {
     setItem: (k: string, v: string) => storage.set(k, v),
     getItem: (k: string) => storage.get(k) ?? null,
+    removeItem: (k: string) => storage.delete(k),
   },
 })
 test('device writes remain ordered across rapid changes, including empty saves', async () => {
@@ -89,4 +90,43 @@ test('a damaged stored profile can be recovered only after a valid backup is sel
   assert.equal(backup.session?.overrun, true)
   await writeData(backup)
   assert.deepEqual((await readData()).saved[0], daily)
+})
+test('a temporary IndexedDB failure cannot replace a known profile with a blank fallback', async (t) => {
+  const saved = await readData()
+  await writeData(saved)
+  const mock = t.mock.method(indexedDB, 'open', () => {
+    throw Error('Temporarily unavailable')
+  })
+  try {
+    await assert.rejects(readData(), /temporarily unavailable/)
+    await assert.rejects(writeData(blank()), /Reopen/)
+    assert.ok(!storage.has('range-v1'))
+  } finally {
+    mock.mock.restore()
+  }
+  assert.deepEqual(await readData(), saved)
+})
+test('a new fallback profile rejects stale writes and removes its diagnostic key', async (t) => {
+  const previous = new Map(storage)
+  storage.clear()
+  const mock = t.mock.method(indexedDB, 'open', () => {
+    throw Error('IndexedDB unavailable')
+  })
+  try {
+    const data = await readData()
+    assert.deepEqual(data, blank())
+    await writeData({ ...data, saved: [daily] })
+    assert.equal((await readData()).saved[0].id, 'daily')
+    assert.equal(await testStorage(), true)
+    assert.deepEqual([...storage.keys()], ['range-v1'])
+    const newer = JSON.stringify({ ...blank(), stars: ['up-cross-body'] })
+    storage.set('range-v1', newer)
+    await assert.rejects(writeData(blank()), StorageConflict)
+    assert.equal(storage.get('range-v1'), newer)
+  } finally {
+    storage.clear()
+    for (const [k, v] of previous) storage.set(k, v)
+    mock.mock.restore()
+    await readData()
+  }
 })
