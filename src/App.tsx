@@ -16,16 +16,17 @@ import { Brand, Icon } from './components/Common'
 import { CustomExercise, ExerciseDetail, Explore } from './components/Explore'
 import { HistoryView, Measures, Past, Plates, Progress, RecordView } from './components/Progress'
 import { AddToRoutine, EditPlan, PlanDetails, QuickLog } from './components/Routines'
-import { About, Backups, ImportStrong, Settings } from './components/Settings'
+import { About, Backups, ImportStrong, Settings, handleText } from './components/Settings'
 import { Routines, Schedule, Today } from './components/Today'
 import { AIImport, Trainer } from './components/Trainer'
 import { Success, Workout } from './components/Workout'
-import { isGym } from './data/catalog'
+import { isGym, library } from './data/catalog'
 import { streak } from './history'
 import { day, lastSet, toggle, withCustom, type Data, type Routine } from './model'
 import { useOffline } from './offline'
-import { StorageConflict, rawSnapshot, readData, shareFile, writeData } from './persistence'
+import { StorageConflict, rawSnapshot, readBackup, readData, shareFile, writeData } from './persistence'
 import { begin } from './session'
+import { prefix, readRoutineLink } from './sharing'
 import { AppContext, type Page, type RangeContext, type View } from './store'
 
 function Overlay({ v }: { v: View }) {
@@ -39,7 +40,7 @@ function Overlay({ v }: { v: View }) {
     case 'picker':
       return <Explore picker={v} />
     case 'plan':
-      return <PlanDetails plan={v.plan} />
+      return <PlanDetails plan={v.plan} shared={v.shared} />
     case 'edit':
       return <EditPlan plan={v.plan} log={v.log} />
     case 'routines':
@@ -113,6 +114,51 @@ export function Application({ initial }: { initial: Data }) {
     announce(s)
     timeout.current = setTimeout(() => announce(''), 2900)
   }, [])
+  useEffect(() => {
+    function receive() {
+      if (d.session) return
+      if (location.hash.startsWith('#exercise=')) {
+        const ex = location.hash.slice('#exercise='.length)
+        history.replaceState(null, '', location.pathname + '#explore')
+        navigate('explore')
+        if (library.has(ex)) stack([{ kind: 'exercise', ex }])
+        else toast('Movement unavailable. Check for an update or search the library.')
+        return
+      }
+      if (!location.hash.startsWith(prefix)) return
+      const plan = readRoutineLink(location.hash)
+      history.replaceState(null, '', location.pathname)
+      if (!plan) {
+        toast('That workout link is incomplete or unsupported.')
+        return
+      }
+      stack([{ kind: 'plan', plan, shared: true }])
+    }
+    receive()
+    window.addEventListener('hashchange', receive)
+    return () => window.removeEventListener('hashchange', receive)
+  }, [d.session?.id, toast])
+  useEffect(() => {
+    // Safari can move the visual viewport without resizing the page layout
+    // when the keyboard opens. Keep sheet actions and focused fields in view.
+    const vp = window.visualViewport
+    if (!vp) return
+    const root = document.documentElement
+    function adjust() {
+      const keyboard = vp!.scale === 1 && window.innerHeight - vp!.height > 110
+      root.toggleAttribute('data-keyboard', keyboard)
+      root.style.setProperty('--keyboard-height', vp!.height + 'px')
+      root.style.setProperty('--keyboard-top', vp!.offsetTop + 'px')
+    }
+    adjust()
+    vp.addEventListener('resize', adjust)
+    vp.addEventListener('scroll', adjust)
+    return () => {
+      vp.removeEventListener('resize', adjust)
+      vp.removeEventListener('scroll', adjust)
+      root.removeAttribute('data-keyboard')
+    }
+  }, [])
   const seen = useRef(initial)
   useEffect(() => {
     if (d === seen.current) return
@@ -179,9 +225,7 @@ export function Application({ initial }: { initial: Data }) {
     }
     const items = plan.items.map((x) => {
       const last = lastSet(d.history, x.ex)
-      return !x.kg && last && isGym(map.get(x.ex)!)
-        ? { ...x, kg: last.kg, reps: last.reps || x.reps }
-        : x
+      return !x.keepLoad && !x.kg && last && isGym(map.get(x.ex)!) ? { ...x, kg: last.kg } : x
     })
     prepareAudio(d.prefs)
     const session = begin({ ...plan, items }, d.prefs, map)
@@ -291,6 +335,9 @@ export function Application({ initial }: { initial: Data }) {
 export function App() {
   const [initial, load] = useState<Data>()
   const [error, fail] = useState(false)
+  const [backup, preview] = useState<Data>()
+  const [problem, report] = useState('')
+  const [busy, wait] = useState(false)
   useEffect(() => {
     let active = true
     readData()
@@ -337,6 +384,67 @@ export function App() {
             Export recovery copy
           </button>
         )}
+        <p>
+          To recover from Files or iCloud Drive, export a copy first. Choosing a backup only previews its
+          contents.
+        </p>
+        <label className="secondary file-pick">
+          Choose a backup
+          <input
+            type="file"
+            accept=".json,application/json"
+            disabled={busy}
+            onChange={async (ev) => {
+              preview(undefined)
+              report('')
+              try {
+                const text = await handleText(ev)
+                if (text !== undefined) preview(readBackup(text))
+              } catch {
+                report(
+                  'The backup could not be read. Choose an intact Range JSON file. Your data is unchanged.',
+                )
+              }
+            }}
+          />
+        </label>
+        {backup && (
+          <div className="setup-card">
+            <h2>Replace local data?</h2>
+            <p>
+              Replace this profile with {backup.history.length} sessions, {backup.saved.length} routines
+              and {backup.measures.length} measurements from this backup. The old profile will be
+              overwritten.
+            </p>
+            <div className="row-fields">
+              <button className="secondary" disabled={busy} onClick={() => preview(undefined)}>
+                Cancel
+              </button>
+              <button
+                className="primary destructive"
+                disabled={busy}
+                onClick={async () => {
+                  wait(true)
+                  try {
+                    await writeData(backup)
+                    load(backup)
+                  } catch (e) {
+                    report(
+                      e instanceof StorageConflict
+                        ? 'Another window changed the data. Reload before continuing.'
+                        : 'Unable to save. Check device storage and try again.',
+                    )
+                  } finally {
+                    wait(false)
+                  }
+                }}
+              >
+                Replace data
+              </button>
+            </div>
+          </div>
+        )}
+        {problem && <p role="alert">{problem}</p>}
       </main>
     )
   return (

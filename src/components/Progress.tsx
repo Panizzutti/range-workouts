@@ -19,8 +19,11 @@ import {
   Trophy,
 } from 'lucide-react'
 import { useState } from 'react'
+import { baseOptions } from '../builder'
+import { parseRoutine } from '../coach/import'
 import { isGym, isTimed } from '../data/catalog'
 import type { Exercise, Muscle } from '../data/types'
+import { equipment } from '../data/types'
 import { plateLoad, records, streak, summary } from '../history'
 import {
   addDays,
@@ -43,6 +46,7 @@ import {
 } from '../model'
 import { duration, queue, volume } from '../session'
 import { useRange } from '../store'
+import { measureSeries } from '../trend'
 import {
   Confirm,
   Counter,
@@ -55,8 +59,10 @@ import {
   Section,
   Segment,
   Sheet,
+  SideChoice,
 } from './Common'
 import { MuscleMap } from './Muscles'
+import { Trend as MeasurementTrend } from './Trends'
 
 function LogRow({ h }: { h: History }) {
   const { show, map, d } = useRange()
@@ -675,8 +681,9 @@ export function Measures({ initial, overview = false }: { initial?: string; over
     enter('')
     toast('Measurement saved')
   }
-  const f = selected.filter((m) => m.unit === unit)
-  const change = f.length > 1 ? Number((f[0].value - f.at(-1)!.value).toFixed(2)) : null
+  const trend = measureSeries(selected, unit)
+  const f = trend.points
+  const change = f.length > 1 ? Number((f.at(-1)!.value - f[0].value).toFixed(2)) : null
   return (
     <Sheet
       title={overview ? 'Measurements' : 'Mobility & measurements'}
@@ -743,13 +750,16 @@ export function Measures({ initial, overview = false }: { initial?: string; over
             </label>
           </div>
           {change !== null && (
-            <div className="callout">
-              <h3>
-                {change > 0 ? '+' : ''}
-                {change} {unit}
-              </h3>
-              <small>Change since {formatDay(asDate(f.at(-1)!.date), true)}</small>
-            </div>
+            <>
+              <MeasurementTrend series={trend} key={metric + side + unit + f.length} />
+              <div className="callout">
+                <h3>
+                  {change > 0 ? '+' : ''}
+                  {change} {unit}
+                </h3>
+                <small>Change since {formatDay(f[0].when, true)}</small>
+              </div>
+            </>
           )}
           <Section name="Measurements" />
           {selected.length ? (
@@ -783,18 +793,62 @@ export function Measures({ initial, overview = false }: { initial?: string; over
   )
 }
 export function Past() {
-  const { d, set, map, show, toast, close, replace } = useRange()
+  const { d, set, map, db, show, toast, close, replace } = useRange()
   const [draft, update] = useState<Routine>({ id: uid(), name: 'Past workout', items: [] })
+  const [sentence, type] = useState('')
+  const [issues, flag] = useState<string[]>([])
   const [date, when] = useState(day()),
     [time, timeChange] = useState(0)
-  const add = (e: Exercise) =>
+  const add = (e: Exercise) => {
+    if (draft.items.length >= 120) {
+      toast('Maximum of 120 exercises per workout')
+      return
+    }
     update((s) => ({ ...s, items: [...s.items, toItem(e, d.history, d.prefs.rest)] }))
+  }
   const patch = (i: number, part: Partial<Item>) =>
     update((v) => ({ ...v, items: v.items.map((x, k) => (k === i ? { ...x, ...part } : x)) }))
   const unit = d.prefs.unit
+  function readLog() {
+    const report = parseRoutine(
+      sentence,
+      { ...baseOptions(d.prefs), focus: 'mixed', level: 3, gear: [...equipment] },
+      db,
+      [],
+      d.prefs.rest,
+      unit,
+      'history',
+    )
+    if (!report.plan) {
+      flag([
+        ...report.warnings,
+        ...report.unmatched.map((x) => 'No match for ' + x),
+        'Use a movement name followed by sets and reps or seconds.',
+      ])
+      return
+    }
+    if (report.plan.items.length + draft.items.length > 120) {
+      flag(['Add fewer movements to stay under the 120 exercise limit.'])
+      return
+    }
+    if (!draft.items.length && /^yesterday\b/i.test(sentence.trim())) when(day(addDays(Date.now(), -1)))
+    const imported = report.plan
+    update((s) => ({
+      ...s,
+      items: [...s.items, ...imported.items],
+      name:
+        !s.items.length && s.name === 'Past workout' && imported.name !== 'Imported workout'
+          ? imported.name
+          : s.name,
+    }))
+    const skipped = [...report.warnings, ...report.unmatched.map((x) => 'No match for ' + x)]
+    flag(skipped)
+    type(report.unmatched.join('\n'))
+    toast('Check the sets, sides and timing before saving')
+  }
   const save = () => {
     const start = date === day() ? Date.now() : +asDate(date)
-    if (!date || !Number.isFinite(start) || date > day()) {
+    if (!date || !Number.isFinite(start) || date > day() || start < 0) {
       toast('Select today or an earlier date')
       return
     }
@@ -803,7 +857,7 @@ export function Past() {
       id: uid(),
       name: draft.name,
       start,
-      seconds: time ? time * 60 : duration(draft, d.prefs, map),
+      seconds: time ? time * 60 : Math.min(604800, duration(draft, d.prefs, map)),
       source: 'quick',
       note: '',
       plan: draft,
@@ -831,7 +885,7 @@ export function Past() {
       back
       foot={
         <button
-          disabled={!draft.items.length || !draft.name.trim() || !date}
+          disabled={!draft.items.length || !draft.name.trim() || !date || !!sentence.trim()}
           className="primary"
           onClick={save}
         >
@@ -855,6 +909,38 @@ export function Past() {
       <p className="caption">
         Leave at zero to estimate from sets and rests. Confirm only what you completed.
       </p>
+      <div className="setup-card">
+        <h3>Paste or dictate</h3>
+        <p>Separate moves with “then” or a new line. Use the microphone on your iPhone keyboard.</p>
+        <textarea
+          rows={3}
+          maxLength={5000}
+          aria-label="Describe completed movements"
+          placeholder="Bench press 3 sets of 8 at 45 kg, then calf stretch 30 seconds each side"
+          value={sentence}
+          onChange={(ev) => {
+            type(ev.target.value)
+            flag([])
+          }}
+        />
+        {sentence.trim() && (
+          <div className="row-fields">
+            <button
+              className="secondary"
+              onClick={() => {
+                type('')
+                flag([])
+              }}
+            >
+              Clear
+            </button>
+            <button className="secondary" onClick={readLog}>
+              Fill sets
+            </button>
+          </div>
+        )}
+        {!!issues.length && <Message warn>{issues.slice(0, 5).join(' · ')}</Message>}
+      </div>
       {!draft.items.length && (
         <>
           <label className="field">
@@ -897,9 +983,12 @@ export function Past() {
               value={it.sets}
               change={(sets) => patch(i, { sets })}
             />
+            {e.unilateral && (
+              <SideChoice value={it.onlySide} onChange={(onlySide) => patch(i, { onlySide })} />
+            )}
             {isTimed(e) ? (
               <Counter
-                label={e.unilateral ? 'Each side' : 'Time'}
+                label={e.unilateral && !it.onlySide ? 'Each side' : 'Time'}
                 unit="s"
                 min={1}
                 max={3600}

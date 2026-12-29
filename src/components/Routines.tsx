@@ -20,7 +20,16 @@ import {
   Weight,
 } from 'lucide-react'
 import { useState } from 'react'
-import { alternatives, baseOptions, eligible, reason, safePlan, shoeOnly, starters } from '../builder'
+import {
+  adaptPlan,
+  alternatives,
+  baseOptions,
+  eligible,
+  reason,
+  safePlan,
+  shoeOnly,
+  starters,
+} from '../builder'
 import { isGym, isTimed } from '../data/catalog'
 import { equipment, type Exercise } from '../data/types'
 import {
@@ -29,6 +38,7 @@ import {
   day,
   displayWeight,
   gearOf,
+  labelGear,
   minutes,
   primaryOf,
   title,
@@ -41,6 +51,7 @@ import {
 } from '../model'
 import { copyText, shareFile } from '../persistence'
 import { duration } from '../session'
+import { routineLink } from '../sharing'
 import { useRange } from '../store'
 import {
   Counter,
@@ -52,6 +63,7 @@ import {
   PlanRow,
   Section,
   Sheet,
+  SideChoice,
   Toggle,
 } from './Common'
 import { Filters } from './Filters'
@@ -75,16 +87,21 @@ function useRoutineActions(plan: Routine) {
   })
   return { saved, gear, restricted, rules, allowed }
 }
-export function PlanDetails({ plan }: { plan: Routine }) {
+export function PlanDetails({ plan, shared = false }: { plan: Routine; shared?: boolean }) {
   const { d, map, db, show, save, start, toast, set, replace } = useRange()
   const { saved, gear, restricted, rules, allowed } = useRoutineActions(plan)
   const [sharing, share] = useState(false)
+  const [preview, propose] = useState<ReturnType<typeof adaptPlan>>()
   const primary = primaryOf(plan, map)
+  const contact = unique(plan.items.flatMap((it) => map.get(it.ex)!.contacts)).filter(
+    (x) => x !== 'feet',
+  )
   const side = unique(plan.items.flatMap((x) => map.get(x.ex)!.secondary)).filter(
     (m) => !primary.includes(m),
   )
   const gym = plan.items.some((x) => isGym(map.get(x.ex)!)),
     stand = plan.items.every((x) => shoeOnly(map.get(x.ex)!))
+  const link = sharing ? routineLink(plan, location.origin) : null
   const text =
     plan.name +
     '\n' +
@@ -101,8 +118,12 @@ export function PlanDetails({ plan }: { plan: Routine }) {
             ? (it.sets > 1 ? it.sets + ' x ' : '') +
               it.secs +
               ' sec' +
-              (e.unilateral ? ' each side' : '')
-            : it.sets + ' x ' + it.reps + ' reps')
+              (e.unilateral ? (it.onlySide ? ' ' + it.onlySide + ' only' : ' each side') : '')
+            : it.sets +
+              ' x ' +
+              it.reps +
+              ' reps' +
+              (e.unilateral ? (it.onlySide ? ' ' + it.onlySide + ' only' : ' each side') : ''))
         )
       })
       .join('\n')
@@ -130,6 +151,7 @@ export function PlanDetails({ plan }: { plan: Routine }) {
                     ? Math.min(it.secs, choice.seconds * 1.5)
                     : choice.seconds,
                 group: it.group,
+                onlySide: choice.unilateral ? it.onlySide : undefined,
               },
         )
         queueMicrotask(() => replace({ kind: 'plan', plan: { ...plan, id: uid(), items } }))
@@ -138,7 +160,7 @@ export function PlanDetails({ plan }: { plan: Routine }) {
   }
   return (
     <Sheet
-      title="Session overview"
+      title={shared ? 'Shared routine' : 'Session overview'}
       back
       action={
         <Icon
@@ -166,17 +188,28 @@ export function PlanDetails({ plan }: { plan: Routine }) {
     >
       <h2 className="big-heading">{plan.name}</h2>
       <PlanMeta plan={plan} />
+      {shared && (
+        <Message>
+          Review the equipment and form guides before you train. Your own exclusions apply. Bookmark this
+          routine to keep a copy.
+        </Message>
+      )}
       <div className="plan-summary">
         <MuscleMap compact primary={primary} secondary={side} />
         <div>
           <h3>Muscle focus</h3>
           <p>{primary.map(title).join(', ')}</p>
           <h3>Equipment</h3>
-          <p>{gear.length ? gear.map(title).join(', ') : 'None needed'}</p>
-          {stand && (
+          <p>{gear.length ? gear.map(labelGear).join(', ') : 'None needed'}</p>
+          {stand ? (
             <span className="tiny-label">
               <Footprints size={15} /> Shoes only
             </span>
+          ) : (
+            <>
+              <h3>Floor contact</h3>
+              <p>{contact.map(title).join(', ')}</p>
+            </>
           )}
         </div>
       </div>
@@ -188,8 +221,73 @@ export function PlanDetails({ plan }: { plan: Routine }) {
       )}
       {restricted.length > 0 && (
         <Message warn>
-          {restricted.length} movements conflict with your exclusions. Swap or remove them to start.
+          {restricted.length === 1
+            ? 'One movement conflicts'
+            : restricted.length + ' movements conflict'}{' '}
+          with your exclusions. Swap or remove {restricted.length === 1 ? 'it' : 'them'} to start.
         </Message>
+      )}
+      {(!stand || !!restricted.length) && (
+        <div className="chips">
+          {!stand && (
+            <button onClick={() => propose(adaptPlan(plan, d.prefs, map, true))}>
+              <Footprints size={16} />
+              Make shoes only
+            </button>
+          )}
+          {!!restricted.length && (
+            <button onClick={() => propose(adaptPlan(plan, d.prefs, map))}>
+              <Repeat2 size={16} />
+              Replace conflicts
+            </button>
+          )}
+        </div>
+      )}
+      {preview && (
+        <Sheet
+          title="Review replacements"
+          close={() => propose(undefined)}
+          foot={
+            <>
+              <button className="secondary" onClick={() => propose(undefined)}>
+                Cancel
+              </button>
+              {preview.swaps.length > 0 && (
+                <button
+                  className="primary"
+                  onClick={() => {
+                    const copy = preview.plan
+                    propose(undefined)
+                    if (preview.unresolved.length) show({ kind: 'edit', plan: copy })
+                    else show({ kind: 'plan', plan: copy })
+                  }}
+                >
+                  {preview.unresolved.length ? 'Edit copy' : 'Use copy'}
+                </button>
+              )}
+            </>
+          }
+        >
+          <p>
+            Each swap targets a shared primary muscle at the same or a lower difficulty. Your original
+            stays unchanged. Check new targets and equipment before starting.
+          </p>
+          {preview.swaps.map((s, i) => (
+            <div className="callout" key={i}>
+              <small>{s.from}</small>
+              <h3>
+                <Repeat2 size={16} />
+                {s.to}
+              </h3>
+            </div>
+          ))}
+          {!!preview.unresolved.length && (
+            <Message warn>
+              No match with the available equipment and filters for {preview.unresolved.join(', ')}. Edit
+              the routine to choose a replacement or remove the movement.
+            </Message>
+          )}
+        </Sheet>
       )}
       {plan.note && <Message>{plan.note}</Message>}
       <Section name="Exercises">
@@ -237,40 +335,63 @@ export function PlanDetails({ plan }: { plan: Routine }) {
           <p>
             Share the exercise list and targets. Personal weights, notes and history stay on this device.
           </p>
-          <textarea readOnly value={text} rows={7} />
+          <textarea readOnly aria-label="Routine preview" value={text} rows={7} />
+          {link ? (
+            <p className="caption">
+              Anyone with the link can preview and save this routine in Range. The link includes its
+              name, exercise IDs, sets, reps, timing and circuit order.
+            </p>
+          ) : (
+            <p className="caption">
+              This routine contains custom movements or exceeds the size limit for a link. Share it as
+              text.
+            </p>
+          )}
           <div className="row-fields">
-            <button
-              className="secondary"
-              onClick={async () => {
-                if (await copyText(text)) {
-                  toast('Routine copied')
-                  share(false)
-                }
-              }}
-            >
-              <Copy size={17} /> Copy
-            </button>
+            {link && (
+              <button
+                className="secondary"
+                onClick={async () => {
+                  if (await copyText(link)) toast('Workout link copied')
+                }}
+              >
+                <Link2 size={17} />
+                Copy link
+              </button>
+            )}
             <button
               className="primary"
               onClick={async () => {
                 try {
                   if (navigator.share)
-                    await navigator.share({
-                      text:
-                        title(plan.name) +
-                        '\n' +
-                        text.split('\n').slice(1).join('\n') +
-                        '\n' +
-                        location.origin,
-                    })
-                  else await shareFile(new File([text], 'Range routine.txt', { type: 'text/plain' }))
+                    await navigator.share(
+                      link ? { title: plan.name, text: plan.name, url: link } : { text },
+                    )
+                  else if (link) {
+                    if (await copyText(link)) toast('Workout link copied')
+                  } else await shareFile(new File([text], 'Range routine.txt', { type: 'text/plain' }))
                   share(false)
-                } catch {}
+                } catch (e) {
+                  if ((e as Error).name !== 'AbortError')
+                    toast('Sharing is unavailable. Use copy instead.')
+                }
               }}
             >
               <Share2 size={17} /> Share
             </button>
           </div>
+          <button
+            className="text-button"
+            onClick={async () => {
+              if (await copyText(text)) {
+                toast('Routine text copied')
+                share(false)
+              }
+            }}
+          >
+            <Copy size={17} />
+            Copy as text
+          </button>
         </Sheet>
       )}
     </Sheet>
@@ -314,6 +435,10 @@ export function EditPlan({ plan, log = false }: { plan?: Routine; log?: boolean 
     update((p) => ({ ...p, items: p.items.map((it, i) => (i === index ? { ...it, ...patch } : it)) }))
   }
   function add(e: Exercise) {
+    if (draft.items.length >= 120) {
+      toast('Maximum of 120 exercises per routine')
+      return
+    }
     update((p) => ({ ...p, items: [...p.items, toItem(e, d.history, d.prefs.rest)] }))
     term('')
     expand(-1)
@@ -418,6 +543,9 @@ export function EditPlan({ plan, log = false }: { plan?: Routine; log?: boolean 
             />
             {active && (
               <div className="edit-tools">
+                {e.unilateral && (
+                  <SideChoice value={it.onlySide} onChange={(onlySide) => patch({ onlySide })} />
+                )}
                 <Counter
                   label="Sets"
                   min={1}
@@ -427,7 +555,7 @@ export function EditPlan({ plan, log = false }: { plan?: Routine; log?: boolean 
                 />
                 {isTimed(e) ? (
                   <Counter
-                    label={e.unilateral ? 'Each side' : 'Time'}
+                    label={e.unilateral && !it.onlySide ? 'Each side' : 'Time'}
                     unit="s"
                     step={5}
                     value={it.secs}
@@ -444,7 +572,7 @@ export function EditPlan({ plan, log = false }: { plan?: Routine; log?: boolean 
                       step={d.prefs.unit === 'kg' ? 2.5 : 5}
                       min={0}
                       value={displayWeight(it.kg, d.prefs.unit)}
-                      change={(n) => patch({ kg: asKg(n, d.prefs.unit) })}
+                      change={(n) => patch({ kg: asKg(n, d.prefs.unit), keepLoad: true })}
                     />
                   </>
                 )}
@@ -492,7 +620,13 @@ export function EditPlan({ plan, log = false }: { plan?: Routine; log?: boolean 
                         kind: 'picker',
                         allowed: allowed.map((x) => x.id),
                         onPick: (choice) =>
-                          modify(i, { ...toItem(choice, d.history, d.prefs.rest), group: it.group }),
+                          modify(i, {
+                            ...toItem(choice, d.history, d.prefs.rest),
+                            group: it.group,
+                            onlySide: choice.unilateral ? it.onlySide : undefined,
+                            keepLoad: false,
+                            note: undefined,
+                          }),
                       })
                     }
                   >
@@ -586,6 +720,10 @@ export function AddToRoutine({ ex }: { ex: string }) {
           copy={p.items.length + ' moves'}
           icon={ListPlus}
           onClick={() => {
+            if (p.items.length >= 120) {
+              toast('Maximum of 120 exercises per routine')
+              return
+            }
             if (p.filters && reason(e, p.filters)) {
               toast('Movement conflicts with this routine’s filters')
               return
@@ -622,7 +760,7 @@ export function QuickLog() {
         <MenuRow
           icon={NotebookPen}
           title="Log a past session"
-          copy="Enter a date and confirm the sets you finished."
+          copy="Dictate, paste or select completed sets."
           onClick={() => replace({ kind: 'past' })}
         />
         <MenuRow

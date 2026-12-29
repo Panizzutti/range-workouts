@@ -1,9 +1,10 @@
-import { exercises, isGym, library } from './data/catalog'
+import { exercises, isGym, isTimed, library } from './data/catalog'
 import { equipment, muscles, type Exercise, type Muscle } from './data/types'
 import { interpret } from './language'
 import {
   blank,
   defaults,
+  gearOf,
   noFloor,
   title,
   toItem,
@@ -135,6 +136,12 @@ export function findMovement(text: string, db = exercises): Exercise | undefined
     bench: 'gym-bench-press',
     'bench press barbell': 'gym-bench-press',
     'barbell bench press': 'gym-bench-press',
+    'bench presses': 'gym-bench-press',
+    'bench pressing': 'gym-bench-press',
+    deadlifts: 'gym-deadlift',
+    'barbell back squats': 'gym-barbell-back-squat',
+    'dumbbell curls': 'gym-dumbbell-curl',
+    'bicep curls': 'gym-dumbbell-curl',
     'barbell deadlift': 'gym-deadlift',
     'deadlift barbell': 'gym-deadlift',
     'hip flexor stretch': 'lo-standing-hip-flexor',
@@ -163,6 +170,27 @@ export function shoeOnly(e: Exercise) {
       e.gear.some((g) => ['bench', 'machine'].includes(g)))
   )
 }
+/** Show a short contact cue in search results, with the full list in the guide. */
+export function floorLabel(e: Exercise) {
+  if (shoeOnly(e)) return 'Shoes only'
+  const priority = [
+    'head',
+    'hands',
+    'forearms',
+    'elbows',
+    'knees',
+    'back',
+    'hips',
+    'chest',
+    'abdomen',
+    'shoulders',
+    'shins',
+    'thighs',
+  ] as const
+  const parts = priority.filter((c) => e.contacts.includes(c))
+  const short = parts.slice(0, 2).map(title).join(' + ')
+  return (short || 'Floor contact') + (parts.length > 2 ? ' +' + (parts.length - 2) : '')
+}
 export function reason(e: Exercise, o: Options) {
   if (
     e.contacts.some((c) => o.avoid.includes(c)) ||
@@ -172,10 +200,12 @@ export function reason(e: Exercise, o: Options) {
   if (e.gear.some((g) => !o.gear.includes(g))) return 'Unavailable equipment'
   if (o.standing && e.position !== 'standing') return 'Standing only'
   if (o.position && o.position !== e.position) return 'Different position'
+  if (o.kind && o.kind !== e.kind) return 'Different movement type'
   if (e.level > o.level) return 'Above your difficulty limit'
   if (e.rarity < o.rare) return 'Below your rarity filter'
   if (
     o.exclude.includes(e.id) ||
+    (!!e.base && o.exclude.includes(e.base)) ||
     o.skipMuscles.some((m) => e.primary.includes(m) || e.secondary.includes(m))
   )
     return 'Excluded movement or muscle'
@@ -194,6 +224,7 @@ export function parsePrompt(input: string, o: Options = defaults): Options {
 }
 export function previewOptions(o: Options) {
   const parts = [o.minutes + ' min', titleFor(o.muscles), title(o.focus)]
+  if (o.kind) parts.push(title(o.kind))
   if (o.rare >= 4) parts.push(o.rare === 5 ? 'Hidden gems' : 'Rare moves')
   if (noFloor.every((t) => o.avoid.includes(t))) parts.push('Shoes only')
   else if (o.avoid.length) parts.push('No floor on ' + o.avoid.join(', '))
@@ -239,7 +270,7 @@ export function rank(pool: Exercise[], o: Options, history: History[], random = 
 export function fitItems(items: Item[], budget: number, prefs: Prefs, map: Map<string, Exercise>) {
   const timed = items.filter((i) => !isGym(map.get(i.ex)!))
   const plan = { items, id: '', name: '' }
-  const cost = (it: Item) => it.sets * (map.get(it.ex)?.unilateral ? 2 : 1)
+  const cost = (it: Item) => it.sets * (map.get(it.ex)?.unilateral && !it.onlySide ? 2 : 1)
   let delta = budget - duration(plan, prefs, map)
   // Hold lengths stay between 10s and a conservative ceiling. Very short
   // sessions can still include the complete side switch and prep countdown.
@@ -327,10 +358,82 @@ export function safePlan(plan: Routine, p: Prefs, map = library) {
     return (
       !e ||
       p.hidden.includes(e.id) ||
+      (!!e.base && p.hidden.includes(e.base)) ||
       e.contacts.some((c) => p.avoid.includes(c)) ||
+      (noFloor.every((t) => p.avoid.includes(t)) && !shoeOnly(e)) ||
       (plan.filters && !!reason(e, plan.filters))
     )
   })
+}
+/** Never mutate the source plan. Preserve its hard constraints, training type,
+ * primary target and difficulty. A missed swap is explicit and blocks Start. */
+export function adaptPlan(plan: Routine, p: Prefs, map = library, shoesOnly = false) {
+  const original = plan.filters ?? {
+    ...defaults,
+    focus: 'mixed' as const,
+    level: 3,
+    gear: gearOf(plan, map),
+    minutes: Math.min(180, Math.max(1, Math.round(duration(plan, p, map) / 60))),
+  }
+  const filters: Options = {
+    ...original,
+    avoid: unique([...original.avoid, ...p.avoid, ...(shoesOnly ? noFloor : [])]),
+    exclude: unique([...original.exclude, ...p.hidden]),
+  }
+  const pool = eligible(
+    [...map.values()].filter((e) => !e.base),
+    filters,
+  )
+  const taken = new Set(plan.items.map((x) => x.ex))
+  const swaps: { from: string; to: string }[] = [],
+    unresolved: string[] = []
+  const items = plan.items.map((it) => {
+    const e = map.get(it.ex)
+    if (!e) {
+      unresolved.push(it.ex)
+      return it
+    }
+    if (!reason(e, filters)) return it
+    const score = (m: Exercise) =>
+      (m.kind === e.kind ? 8 : 0) +
+      (m.primary[0] === e.primary[0] ? 5 : 0) +
+      (m.unilateral === e.unilateral ? 2 : 0) +
+      (m.position === e.position ? 1 : 0) -
+      m.gear.length -
+      m.level * 0.25 -
+      m.rarity * 0.15
+    const replacement = pool
+      .filter(
+        (x) =>
+          !taken.has(x.id) &&
+          x.level <= e.level &&
+          (!it.onlySide || x.unilateral) &&
+          isGym(x) === isGym(e) &&
+          isTimed(e) === isTimed(x) &&
+          (!isGym(e) || x.kind === e.kind) &&
+          x.primary.some((m) => e.primary.includes(m)),
+      )
+      .sort((a, b) => score(b) - score(a))[0]
+    if (!replacement) {
+      unresolved.push(e.name)
+      return it
+    }
+    taken.add(replacement.id)
+    swaps.push({ from: e.name, to: replacement.name })
+    const next = toItem(replacement, [], p.rest)
+    return {
+      ...next,
+      group: it.group,
+      onlySide: it.onlySide,
+      keepLoad: true,
+      sets: Math.min(it.sets, next.sets),
+      rest: Math.max(it.rest, next.rest),
+      secs: Math.min(it.secs, next.secs),
+      reps: Math.min(it.reps, next.reps),
+    }
+  })
+  const adapted: Routine = { ...plan, id: uid(), items, filters }
+  return { plan: adapted, swaps, unresolved }
 }
 function ready(id: string, name: string, ids: string[], art: number, seconds?: number): Routine {
   return {

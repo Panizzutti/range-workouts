@@ -227,3 +227,134 @@ test('progress records a side-specific mobility measure on the device', async ()
   assert.equal(saved.measures[0].side, 'right')
   assert.equal(saved.measures[0].value, 9.5)
 })
+test('shared routine opens for review only, respecting current exclusions', async () => {
+  const { routineLink } = await import('../src/sharing')
+  const link = routineLink(
+    { name: 'Shared gym day', id: 'a', items: [toItem(library.get('gym-push-up')!)] },
+    location.origin,
+  )!
+  const d = blank()
+  d.prefs.avoid = ['hands']
+  history.replaceState(null, '', link)
+  render(<Application initial={d} />)
+  assert.ok(dialog().getByText('Shared routine'))
+  assert.ok(dialog().getByText('Start session').hasAttribute('disabled'))
+  assert.equal(d.history.length, 0)
+  assert.equal(d.session, null)
+  assert.equal(location.hash, '')
+})
+test('dictated gym set, add set and append movement all preserve the active log', async () => {
+  const d = blank()
+  d.prefs.speech = false
+  d.prefs.sounds = false
+  const plan = {
+    name: 'Bench',
+    items: [{ ...toItem(library.get('gym-bench-press')!), sets: 1 }],
+    id: uid(),
+  }
+  d.session = begin(plan, d.prefs)
+  render(<Application initial={d} />)
+  click(text('Add set'))
+  input(screen.getByLabelText('Type or dictate a set'), '42.5 kg for 5 reps, RPE 7')
+  click(text('Apply'))
+  click(text(/Log set · 42.5 kg/))
+  assert.ok(text('Rest'))
+  click(text('Add move'))
+  input(dialog().getByLabelText('Search exercises'), 'Lateral neck stretch')
+  click(dialog().getByLabelText('Add Lateral neck stretch'))
+  await pendingWrites()
+  const active = (await readData()).session!
+  assert.ok(active.pausedAt)
+  assert.equal(active.plan.items[0].sets, 2)
+  assert.equal(active.plan.items[1].ex, 'up-neck-tilt')
+  assert.equal(active.logs[0].rpe, 7)
+  assert.equal(active.logs[0].kg, 42.5)
+  assert.equal(active.logs[0].reps, 5)
+})
+test('weekly schedules use local calendar days and skip existing sessions', async () => {
+  const d = blank()
+  d.schedule.push({ date: '2027-03-07', id: uid(), plan: daily })
+  render(<Application initial={d} />)
+  click(text('Daily stretch'))
+  click(dialog().getByText('Schedule'))
+  input(dialog().getByLabelText('Training date'), '2027-03-07')
+  input(dialog().getByLabelText('Repeat'), '4')
+  click(dialog().getByText('Schedule Full body reset'))
+  await pendingWrites()
+  const saved = await readData()
+  assert.deepEqual(
+    saved.schedule.map((x) => x.date),
+    ['2027-03-07', '2027-03-14', '2027-03-21', '2027-03-28'],
+  )
+})
+test('shared floor routine can be safely adapted and saved as a copy', async () => {
+  const { routineLink } = await import('../src/sharing')
+  const link = routineLink(
+    { name: 'Stretch', id: 'a', items: [toItem(library.get('up-child')!)] },
+    location.origin,
+  )!
+  const d = blank()
+  d.prefs.avoid = ['knees']
+  history.replaceState(null, '', link)
+  render(<Application initial={d} />)
+  assert.ok(dialog().getByText('Start session').hasAttribute('disabled'))
+  click(dialog().getByText('Make shoes only'))
+  click(dialog().getByText('Use copy'))
+  assert.ok(!dialog().getByText('Start session').hasAttribute('disabled'))
+  click(dialog().getByLabelText('Save routine'))
+  await pendingWrites()
+  const copy = (await readData()).saved[0]
+  assert.ok(copy.filters!.avoid.includes('head'))
+  assert.notEqual(copy.items[0].ex, 'up-child')
+})
+test('dictated past sets require review and save a single side only once', async () => {
+  open()
+  click(text('Log workout'))
+  click(dialog().getByText('Log a past session'))
+  input(
+    dialog().getByLabelText('Describe completed movements'),
+    'Yesterday I did bench press 2 sets of 8 at 45 kg, then calf stretch 30 seconds left only',
+  )
+  assert.ok(dialog().getByText('Confirm completed sets').hasAttribute('disabled'))
+  click(dialog().getByText('Fill sets'))
+  assert.equal((dialog().getByLabelText('Weight') as HTMLInputElement).value, '45')
+  assert.ok(dialog().getByText('Left').getAttribute('aria-pressed'))
+  click(dialog().getByText('Confirm completed sets'))
+  await pendingWrites()
+  const latest = (await readData()).history[0]
+  assert.equal(latest.logs.length, 3)
+  assert.equal(latest.logs.at(-1)?.side, 'left')
+  assert.equal(latest.logs[0].kg, 45)
+})
+test('a direct movement link opens a guide even when a personal exclusion prevents starting', async () => {
+  const data = blank()
+  data.prefs.avoid = ['hands']
+  history.replaceState(null, '', '/#exercise=gym-push-up')
+  render(<Application initial={data} />)
+  assert.ok(dialog().getByText('Push-up'))
+  assert.ok(dialog().getByText('Start').hasAttribute('disabled'))
+  assert.equal(location.hash, '#explore')
+  click(dialog().getByLabelText('Full screen'))
+  assert.ok(dialog().getByLabelText('Exit full screen'))
+  fireEvent.keyDown(window, { key: 'Escape' })
+  assert.ok(dialog().getByLabelText('Full screen'))
+  assert.ok(!document.querySelector<HTMLElement>('.sheet-wrap')?.inert)
+})
+test('fullscreen session retains timer, pause, extra time and resume controls', async () => {
+  open()
+  click(text('Start session'))
+  click(screen.getByLabelText('Full screen'))
+  assert.ok(dialog().getByRole('timer'))
+  click(dialog().getByText('Pause'))
+  const before = dialog().getByRole('timer').textContent
+  click(dialog().getByLabelText('Add ten seconds'))
+  assert.notEqual(dialog().getByRole('timer').textContent, before)
+  click(dialog().getByText('Resume'))
+  click(dialog().getByLabelText('Exit full screen'))
+  assert.equal(screen.queryAllByRole('dialog').length, 0)
+  click(button('Pause'))
+  await pendingWrites()
+  const active = (await readData()).session
+  assert.ok(active?.pausedAt)
+  assert.equal(active.stageMs, 20000)
+})

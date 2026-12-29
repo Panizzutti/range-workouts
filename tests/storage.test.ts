@@ -4,7 +4,14 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { daily } from '../src/builder'
 import { blank, validateData } from '../src/model'
-import { pendingWrites, readData, StorageConflict, writeData } from '../src/persistence'
+import {
+  pendingWrites,
+  rawSnapshot,
+  readBackup,
+  readData,
+  StorageConflict,
+  writeData,
+} from '../src/persistence'
 import { begin } from '../src/session'
 const storage = new Map<string, string>()
 Object.defineProperty(globalThis, 'localStorage', {
@@ -44,4 +51,22 @@ test('stale tab cannot overwrite a more recent training profile', async () => {
   db.close()
   await assert.rejects(writeData(blank()), StorageConflict)
   assert.ok((await readData()).session)
+})
+test('a damaged stored profile can be recovered only after a valid backup is selected', async () => {
+  const db = await openDB('range-v1', 1)
+  await db.put('profile', { version: -1 }, 'device')
+  db.close()
+  await assert.rejects(readData())
+  assert.deepEqual(rawSnapshot(), { version: -1 })
+  const broken = { ...blank(), saved: [{ ...daily, items: [{ ...daily.items[0], ex: 'unknown' }] }] }
+  assert.throws(() => readBackup(JSON.stringify(broken)))
+  assert.throws(() => readBackup('invalid data'))
+  await assert.rejects(readData())
+  const workout = begin(daily, blank().prefs, undefined, 9000)
+  const valid = { ...blank(), saved: [daily], session: workout, lastBackup: 12000 }
+  const backup = readBackup('\uFEFF' + JSON.stringify(valid), 90000)
+  assert.equal(backup.session?.pausedAt, 12000)
+  assert.equal(backup.session?.overrun, true)
+  await writeData(backup)
+  assert.deepEqual((await readData()).saved[0], daily)
 })

@@ -11,12 +11,22 @@ import {
   Plus,
   Scan,
   Search,
+  Share2,
   SlidersHorizontal,
   Sparkles,
   Undo2,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { baseOptions, clean, findMuscles, groupMap, normalizeSearch, reason, shoeOnly } from '../builder'
+import {
+  baseOptions,
+  clean,
+  findMuscles,
+  groupMap,
+  normalizeSearch,
+  reason,
+  safePlan,
+  shoeOnly,
+} from '../builder'
 import { Coach } from '../coach/Coach'
 import { sideGuide } from '../coach/cues'
 import { isTimed } from '../data/catalog'
@@ -25,6 +35,7 @@ import {
   displayWeight,
   formatDay,
   kindLabel,
+  labelGear,
   levelLabel,
   longTime,
   noFloor,
@@ -38,6 +49,7 @@ import {
   type Options,
   type Routine,
 } from '../model'
+import { copyText } from '../persistence'
 import { useRange } from '../store'
 import {
   Counter,
@@ -53,6 +65,7 @@ import {
 } from './Common'
 import { Filters, type BrowseFilters } from './Filters'
 import { MuscleMap, MuscleSelector } from './Muscles'
+import { MovementTrends } from './Trends'
 const popular = [
   'up-neck-tilt',
   'lo-standing-hamstring',
@@ -91,7 +104,14 @@ export function Explore({
     [count, more] = useState(24),
     [byBody, toggleBody] = useState(false)
   const [sort, setSort] = useState('Suggested')
-  const o = f.o
+  const o = useMemo(
+    () => ({
+      ...f.o,
+      avoid: unique([...f.o.avoid, ...d.prefs.avoid]),
+      exclude: unique([...f.o.exclude, ...d.prefs.hidden]),
+    }),
+    [f.o, d.prefs.avoid, d.prefs.hidden],
+  )
   const patch = (p: Partial<Options>) => {
     set({ ...f, o: { ...f.o, ...p } })
     more(24)
@@ -137,7 +157,7 @@ export function Explore({
                   : 20 + e.level + e.rarity
         return rank(a) - rank(b)
       })
-  }, [q, db, f, picker, d.stars, sort])
+  }, [q, db, f, picker, d.stars, sort, o])
   const reset = () => {
     set({ ...init(), o: { ...init().o, muscles: [] } })
     setQ('')
@@ -185,7 +205,11 @@ export function Explore({
           onPick={(x) => {
             set({
               ...f,
-              o: { ...o, focus: x === 'All' ? 'mixed' : x === 'Stretch' ? 'stretch' : 'gym' },
+              o: {
+                ...o,
+                kind: undefined,
+                focus: x === 'All' ? 'mixed' : x === 'Stretch' ? 'stretch' : 'gym',
+              },
               kind: undefined,
             })
             more(24)
@@ -360,9 +384,10 @@ export function ExerciseDetail({ id }: { id: string }) {
   const tags = [
     levelLabel[e.level],
     title(e.position),
-    ...(e.gear.length ? e.gear.map(title) : ['Bodyweight']),
+    ...(e.gear.length ? e.gear.map(labelGear) : ['Bodyweight']),
   ]
   const plan: Routine = { id: uid(), name: e.name, items: [toItem(e, d.history, d.prefs.rest)] }
+  const blocked = safePlan(plan, d.prefs, map).length > 0
   return (
     <Sheet
       title={kindLabel[e.kind]}
@@ -379,10 +404,14 @@ export function ExerciseDetail({ id }: { id: string }) {
       foot={
         d.session ? undefined : (
           <>
-            <button className="secondary" onClick={() => show({ kind: 'template', ex: id })}>
+            <button
+              className="secondary"
+              disabled={blocked}
+              onClick={() => show({ kind: 'template', ex: id })}
+            >
               <Plus size={18} /> Add to routine
             </button>
-            <button className="primary" onClick={() => start(plan)}>
+            <button className="primary" disabled={blocked} onClick={() => start(plan)}>
               <Play size={16} fill="currentColor" /> Start
             </button>
           </>
@@ -390,15 +419,30 @@ export function ExerciseDetail({ id }: { id: string }) {
       }
     >
       <h2 className="big-heading">{e.name}</h2>
+      {blocked && (
+        <Message warn>
+          This movement conflicts with your saved exclusions. You can still review its form guide.
+        </Message>
+      )}
       <div className="chips passive">
         {tags.map((t) => (
           <span key={t}>{t}</span>
         ))}
+        <span>
+          <Footprints size={14} />
+          {shoeOnly(e) ? 'Shoes only' : 'Floor · ' + e.contacts.filter((c) => c !== 'feet').join(', ')}
+        </span>
         <span className={e.rarity >= 4 ? 'rare' : ''}>
           <Sparkles size={13} />
           {rarityLabel[e.rarity]} · {e.rarity}/5
         </span>
       </div>
+      {e.base && (
+        <Message>
+          This custom exercise uses the demonstration of {map.get(e.base)?.name}. Follow your own notes
+          for the variation.
+        </Message>
+      )}
       <Coach e={e} onMirror={mirror} />
       <div className="detail-meta">
         <span>
@@ -469,6 +513,24 @@ export function ExerciseDetail({ id }: { id: string }) {
             icon={NotebookPen}
             onClick={() => show({ kind: 'custom', ex: e.id })}
           />
+          {!e.base && (
+            <MenuRow
+              title="Share movement guide"
+              icon={Share2}
+              copy="Send the demonstration and coaching cues"
+              onClick={async () => {
+                const url = location.origin + '/#exercise=' + e.id
+                try {
+                  if (navigator.share) await navigator.share({ title: e.name, url })
+                  else if (await copyText(url)) toast('Movement guide link copied')
+                  else toast('Sharing is unavailable on this device')
+                } catch (err) {
+                  if ((err as Error).name !== 'AbortError' && (await copyText(url)))
+                    toast('Movement guide link copied')
+                }
+              }}
+            />
+          )}
         </>
       )}
       {tab === 'Muscles' && (
@@ -482,23 +544,28 @@ export function ExerciseDetail({ id }: { id: string }) {
       )}
       {tab === 'History' &&
         (recent.length ? (
-          recent.map((h) => (
-            <MenuRow
-              key={h.id}
-              title={formatDay(h.start, true)}
-              copy={h.logs
-                .filter((x) => x.ex === e.id)
-                .map((x) =>
-                  x.reps
-                    ? (x.kg ? displayWeight(x.kg, d.prefs.unit) + ' ' + d.prefs.unit + ' × ' : '') +
-                      x.reps +
-                      ' reps'
-                    : longTime(x.secs),
-                )
-                .join(' · ')}
-              onClick={() => show({ kind: 'record', h })}
-            />
-          ))
+          <>
+            <MovementTrends e={e} recent={recent} unit={d.prefs.unit} />
+            {recent.map((h) => (
+              <MenuRow
+                key={h.id}
+                title={formatDay(h.start, true)}
+                copy={h.logs
+                  .filter((x) => x.ex === e.id)
+                  .map(
+                    (x) =>
+                      (x.side === 'both' ? '' : title(x.side) + ' · ') +
+                      (x.reps
+                        ? (x.kg ? displayWeight(x.kg, d.prefs.unit) + ' ' + d.prefs.unit + ' × ' : '') +
+                          x.reps +
+                          ' reps'
+                        : longTime(x.secs)),
+                  )
+                  .join(' · ')}
+                onClick={() => show({ kind: 'record', h })}
+              />
+            ))}
+          </>
         ) : (
           <Empty title="No sessions yet" copy="Completed sets and holds will appear here." />
         ))}

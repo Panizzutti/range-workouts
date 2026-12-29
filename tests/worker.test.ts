@@ -82,6 +82,9 @@ test('untrusted plans with unknown IDs or unreasonable dosage are rejected', asy
     [{ ...item, seconds: 5000 }],
     [{ ...item, sets: 80 }],
     [{ ...item, reps: -2 }],
+    [{ ...item, kg: 400 }],
+    [item, item],
+    [{ ...item, seconds: 90 }],
   ]) {
     const res = await coachAPI(post(), env, async () => upstream({ name: 'Plan', items }))
     assert.equal(res.status, 422)

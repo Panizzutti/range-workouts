@@ -27,10 +27,10 @@ export function queue(plan: Routine, p: Prefs = blank().prefs, map = library): T
         if (!e || round > item.sets) continue
         const q = (kind: Task['kind'], seconds: number, side: Task['side']) =>
           tasks.push({ kind, index, seconds, side, round })
-        const start = e.unilateral ? 'left' : 'both'
+        const start = e.unilateral ? (item.onlySide ?? 'left') : 'both'
         if (isTimed(e) && (round === 1 || b - a > 1 || item.rest === 0)) q('prepare', p.prepare, start)
         q(isTimed(e) ? 'hold' : 'set', item.secs, start)
-        if (e.unilateral) {
+        if (e.unilateral && !item.onlySide) {
           q('switch', p.switchTime, 'right')
           q(isTimed(e) ? 'hold' : 'set', item.secs, 'right')
         }
@@ -101,7 +101,8 @@ export function pause(a: Active, now = Date.now()): Active {
     : { ...a, pausedAt: now }
 }
 export function extra(a: Active, seconds: number) {
-  return { ...a, end: a.end + seconds * 1000, stageMs: a.stageMs + seconds * 1000 }
+  const ms = Math.min(seconds * 1000, 3600000 - a.stageMs)
+  return { ...a, end: a.end + ms, stageMs: a.stageMs + ms }
 }
 export function confirmStep(a: Active, log?: Partial<Logged>, now = Date.now()): Active {
   const t = a.tasks[a.pos],
@@ -124,11 +125,13 @@ export function confirmStep(a: Active, log?: Partial<Logged>, now = Date.now()):
   }
   return go({ ...a, logs }, a.pos + 1, now)
 }
-export function advance(a: Active, now = Date.now()): Active {
+export function advance(a: Active, now = Date.now(), lastObserved = a.end - a.stageMs): Active {
   const task = a.tasks[a.pos]
   if (a.pausedAt || !task || task.kind === 'set' || now < a.end) return a
   // Never run an unobserved chain of holds after sleep or an iOS interruption.
   if (now - a.end > 3000) {
+    if (task.kind === 'hold')
+      return { ...a, pausedAt: Math.max(a.started, Math.min(lastObserved, a.end - 1)), overrun: true }
     const next = confirmStep(a, undefined, a.end)
     return { ...next, overrun: true, pausedAt: a.end }
   }
@@ -161,9 +164,20 @@ export function swapRemaining(
 ) {
   const item = a.plan.items[index]
   const items = a.plan.items.map((it, k) =>
-    k === index ? { ...it, ex: e.id, kg: 0, reps: e.reps ?? 1, secs: e.seconds } : it,
+    k === index
+      ? {
+          ...it,
+          ex: e.id,
+          kg: 0,
+          keepLoad: true,
+          note: undefined,
+          onlySide: e.unilateral ? item.onlySide : undefined,
+          reps: e.reps ?? 1,
+          secs: e.seconds,
+        }
+      : it,
   )
-  const plan = { ...a.plan, items }
+  const plan = { ...a.plan, id: uid(), items }
   const t = a.tasks[a.pos],
     tasks = queue(plan, prefs, map)
   const pos = tasks.findIndex((x) => x.index === index && x.round === t.round)
@@ -180,4 +194,63 @@ export function shareStats(h: History) {
     tonnage: volume(h.logs),
     moves: new Set(h.logs.map((l) => l.ex)).size,
   }
+}
+
+// Recompile only when all completed and current stages keep their positions.
+// Timers and completed logs can then survive a mid-session edit untouched.
+function extend(a: Active, items: Routine['items'], prefs: Prefs, map: Map<string, Exercise>): Active {
+  if (items.length > 120 || items.some((x) => x.sets > 50)) return a
+  const plan = { ...a.plan, id: uid(), items }
+  const tasks = queue(plan, prefs, map)
+  for (let i = 0; i <= a.pos; i++) {
+    const prev = a.tasks[i],
+      next = tasks[i]
+    if (
+      !prev ||
+      !next ||
+      prev.kind !== next.kind ||
+      prev.index !== next.index ||
+      prev.side !== next.side ||
+      prev.round !== next.round
+    )
+      return a
+  }
+  return { ...a, plan, tasks }
+}
+export function addRound(a: Active, prefs: Prefs, map = library) {
+  const curr = a.tasks[a.pos]
+  if (!curr) return a
+  const id = curr.index,
+    { items } = a.plan,
+    group = items[id].group
+  let first = id,
+    last = id
+  if (group) {
+    while (first > 0 && items[first - 1].group === group) first--
+    while (last + 1 < items.length && items[last + 1].group === group) last++
+  }
+  const count = Math.max(...items.slice(first, last + 1).map((it) => it.sets))
+  return extend(
+    a,
+    items.map((it, i) =>
+      i >= first && i <= last && it.sets === count ? { ...it, sets: it.sets + 1 } : it,
+    ),
+    prefs,
+    map,
+  )
+}
+export function addMovement(a: Active, item: Routine['items'][number], prefs: Prefs, map = library) {
+  if (!map.has(item.ex)) return a
+  return extend(a, [...a.plan.items, { ...item, group: undefined }], prefs, map)
+}
+export function skipMovement(a: Active, now = Date.now()) {
+  const current = a.tasks[a.pos]
+  if (!current) return a
+  let n = a.pos + 1
+  while (
+    a.tasks[n]?.index === current.index &&
+    (!a.plan.items[current.index].group || a.tasks[n].round === current.round)
+  )
+    n++
+  return go(a, n, now)
 }

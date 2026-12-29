@@ -61,6 +61,7 @@ export const choice = z.object({
   avoid: z.array(z.enum(surfaces)),
   standing: z.boolean(),
   position: z.enum(positions).optional(),
+  kind: z.enum(kinds).optional(),
   level: z.number().int().min(1).max(3),
   rare: z.number().int().min(1).max(5),
   exclude: z.array(z.string()),
@@ -97,6 +98,8 @@ const step = z.object({
   kg: z.number().min(0).max(2500),
   rest: z.number().min(0).max(900),
   group: text.optional(),
+  keepLoad: z.boolean().optional(),
+  onlySide: z.enum(['left', 'right']).optional(),
   note: text.optional(),
 })
 export type Item = z.infer<typeof step>
@@ -314,12 +317,8 @@ export const primaryOf = (p: Routine, map = library) =>
 export const gearOf = (p: Routine, map = library) =>
   unique(p.items.flatMap((x) => map.get(x.ex)?.gear ?? []))
 export function amount(i: Item, e: Exercise, u: Unit) {
+  const side = e.unilateral ? (i.onlySide ? ' · ' + title(i.onlySide) : ' / side') : ''
   return isTimed(e)
-    ? (i.sets > 1 ? i.sets + ' × ' : '') + longTime(i.secs) + (e.unilateral ? ' / side' : '')
-    : i.sets +
-        ' × ' +
-        i.reps +
-        ' reps' +
-        (i.kg ? ' · ' + displayWeight(i.kg, u) + ' ' + u : '') +
-        (e.unilateral ? ' / side' : '')
+    ? (i.sets > 1 ? i.sets + ' × ' : '') + longTime(i.secs) + side
+    : i.sets + ' × ' + i.reps + ' reps' + (i.kg ? ' · ' + displayWeight(i.kg, u) + ' ' + u : '') + side
 }

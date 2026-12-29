@@ -155,7 +155,8 @@ function region(bone: number, x: number, y: number, z: number, part: number): Mu
   if (y < 0.109) {
     if (a > 0.136) return 'abductors'
     if (z < 0.009) return 'glutes'
-    return a > 0.064 ? 'hip flexors' : 'abs'
+    if (a > 0.064) return 'hip flexors'
+    return y > 0.079 ? 'abs' : undefined
   }
   if (z < 0.014) {
     if (a > 0.074 && y > 0.258) return 'lats'
@@ -166,11 +167,7 @@ function region(bone: number, x: number, y: number, z: number, part: number): Mu
   if (a > 0.079) return 'obliques'
   return 'abs'
 }
-function shade(bone: number, x: number, y: number, z: number, part: number, e: Exercise) {
-  const m = region(bone, x, y, z, part)
-  const active = m && e.primary.includes(m)
-  if (active) return 0x4bfab1
-  if (m && e.secondary.includes(m)) return 0x379f8b
+function shade(bone: number, y: number, z: number, part: number) {
   if (part === 1 && y > 0.753 + z * 0.37 && z < 0.114) return 0x33404a
   if (part === 1 || part === 3) return 0xb9c6cc
   if (part === 2) return 0x53616b
@@ -178,8 +175,33 @@ function shade(bone: number, x: number, y: number, z: number, part: number, e: E
   if (i === 10) return y < -0.808 ? 0x566570 : 0xc2d0d5
   if (i === 9 && y < -0.662 && y > -0.687) return 0x95afb0
   if (i === 5 || i === 6) return y > 0.422 && i === 5 ? 0x8497a4 : 0xaebcc3
-  if (i === 8 || i === 9 || i === 0 || y < 0.149) return y > 0.102 && y < 0.132 ? 0x384955 : 0x536270
+  if (i === 8 || i === 9 || y < 0.115) return 0x536270
   return 0x96a6b0
+}
+// Smooth adjacent colors in the neutral mesh once. No material swaps,
+// texture downloads or per-frame CPU painting during playback.
+function soften(colors: Float32Array, triangles: Uint16Array) {
+  const sum = new Float32Array(colors.length)
+  const count = new Uint16Array(colors.length / 3)
+  for (let i = 0; i < triangles.length; i += 3) {
+    for (let k = 0; k < 3; k++) {
+      const a = triangles[i + k],
+        b = triangles[i + ((k + 1) % 3)]
+      count[a]++
+      count[b]++
+      for (let c = 0; c < 3; c++) {
+        sum[a * 3 + c] += colors[b * 3 + c]
+        sum[b * 3 + c] += colors[a * 3 + c]
+      }
+    }
+  }
+  for (let j = 0; j < count.length; j++)
+    if (count[j])
+      for (let c = 0; c < 3; c++) {
+        const k = j * 3 + c
+        colors[k] = colors[k] * 0.33 + (sum[k] * 0.67) / count[j]
+      }
+  return colors
 }
 export function createCoach(buf: ArrayBuffer, e: Exercise) {
   const dv = new DataView(buf),
@@ -197,13 +219,28 @@ export function createCoach(buf: ArrayBuffer, e: Exercise) {
     out = pos.slice(),
     colors = pos.slice(),
     color = new Color()
+  const reversed = e.unilateral ? pos.slice() : colors
+  const highlight = new Color(0x4bfab1),
+    secondary = new Color(0x379f8b)
   for (let i = 0; i < n; i++) {
     const k = i * 16,
       l = i * 3
     const x = (pos[l] = dv.getInt16(128 + k, true) / 10000)
     const y = (pos[l + 1] = dv.getInt16(130 + k, true) / 10000)
     const z = (pos[l + 2] = dv.getInt16(132 + k, true) / 10000)
-    color.setHex(shade(raw[k + 6], x, y, z, raw[k + 14], e)).toArray(colors, l)
+    const b = raw[k + 6],
+      part = raw[k + 14]
+    const m = region(b, x, y, z, part)
+    const primary = m && e.primary.includes(m)
+    const base = shade(b, y, z, part)
+    color.setHex(base)
+    if (primary) color.lerp(highlight, e.unilateral && x < -0.005 ? 0.12 : 1)
+    else if (m && e.secondary.includes(m)) color.copy(secondary)
+    color.toArray(colors, l)
+    if (e.unilateral) {
+      if (primary) color.setHex(base).lerp(highlight, x > 0.005 ? 0.12 : 1)
+      color.toArray(reversed, l)
+    }
   }
   const hands = grips(e)
   const grasped = hands.some((g) => g !== 'open')
@@ -219,14 +256,22 @@ export function createCoach(buf: ArrayBuffer, e: Exercise) {
   const geometry = new BufferGeometry()
   const attribute = new BufferAttribute(out, 3)
   geometry.setAttribute('position', attribute)
-  geometry.setAttribute('color', new BufferAttribute(colors, 3))
-  geometry.setIndex(new BufferAttribute(new Uint16Array(buf, 128 + n * 16, faces * 3), 1))
+  const triangles = new Uint16Array(buf, 128 + n * 16, faces * 3)
+  const shades = new BufferAttribute(soften(colors, triangles), 3)
+  if (e.unilateral) soften(reversed, triangles)
+  geometry.setAttribute('color', shades)
+  geometry.setIndex(new BufferAttribute(triangles, 1))
   const mesh = new Mesh(
     geometry,
     new MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.1, side: DoubleSide }),
   )
   mesh.frustumCulled = false
   function pose(p: Pose, mirror = false) {
+    const tint = mirror ? reversed : colors
+    if (shades.array !== tint) {
+      shades.array = tint
+      shades.needsUpdate = true
+    }
     const f = resolve(p),
       joints = solve(f)
     const ms = localAxes(f, joints).map((mat, i) => mat.multiply(bind[i]).elements)

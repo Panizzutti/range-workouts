@@ -55,19 +55,29 @@ export function ping(frequency = 780, duration = 0.08) {
 export function cueText(t: Task, e: Exercise, next?: Exercise) {
   const guide = sideGuide(e, t.side === 'right')
   const side = t.side === 'both' ? '' : '. ' + t.side + ' side'
+  // Keep the final countdown clear. Only speak complete sentences, so a
+  // shortened cue can never lose the end of a caution or instruction.
+  const fit = (lead: string, ...cues: string[]) => {
+    let text = lead
+    for (const sentence of cues) {
+      const next = text + ' ' + sentence.trim()
+      if (sentence.trim() && next.split(/\s+/).length <= Math.max(0, (t.seconds - 3) * 2.1)) text = next
+    }
+    return text
+  }
+  const first = (s: string) => s.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? s
   switch (t.kind) {
     case 'prepare':
-      return 'Get ready. ' + e.name + side + '. ' + (t.seconds >= 8 ? guide.setup.split(/[.!?]/)[0] : '')
+      return fit('Get ready. ' + e.name + side + '.', first(guide.setup))
     case 'switch':
-      return 'Switch sides.'
+      return t.seconds >= 5 ? 'Switch sides. Right side.' : 'Switch sides.'
     case 'rest':
-      return 'Rest. ' + (next ? 'Up next, ' + next.name : '')
+      return fit('Rest.', next ? 'Up next, ' + next.name + '.' : '')
     case 'hold':
-      return (
-        (e.kind === 'static' ? 'Hold' : 'Begin') +
-        side +
-        '. ' +
-        (t.seconds >= 15 ? guide.breathe.split(/[.!?]/)[0] : '')
+      return fit(
+        (e.kind === 'static' ? 'Hold' : 'Begin') + side + '.',
+        first(guide.move),
+        first(guide.breathe),
       )
     case 'set':
       return e.name + side + '. Set ' + t.round

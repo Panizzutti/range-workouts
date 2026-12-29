@@ -1303,6 +1303,27 @@ small {
     padding-block: 5px;
   }
 }
+html[data-keyboard] .sheet-wrap {
+  top: var(--keyboard-top);
+  height: var(--keyboard-height);
+  bottom: auto;
+  padding-block: 0;
+}
+html[data-keyboard] .sheet {
+  max-height: 100%;
+}
+html[data-keyboard] .sheet-head,
+html[data-keyboard] .sheet-foot {
+  padding-block: 5px;
+}
+html[data-keyboard] .sheet-body {
+  scroll-padding-block: 16px;
+}
+@media (max-width: 720px) {
+  html[data-keyboard] .top nav {
+    visibility: hidden;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *:before,

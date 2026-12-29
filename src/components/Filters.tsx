@@ -116,8 +116,8 @@ export function Filters({
 }) {
   const { d, db } = useRange()
   const [o, change] = useState(options),
-    [pos, setPos] = useState(position),
-    [style, setStyle] = useState(kind)
+    [pos, setPos] = useState(position ?? options.position),
+    [style, setStyle] = useState(kind ?? options.kind)
   const patch = (p: Partial<Options>) => change((s) => ({ ...s, ...p }))
   const reset = () => {
     change({
@@ -131,11 +131,10 @@ export function Filters({
     setPos(undefined)
     setStyle(undefined)
   }
-  const count = eligible(db, o).filter(
-    (e) => (!pos || e.position === pos) && (!style || style === e.kind),
-  ).length
+  const active = { ...o, position: coach ? o.position : pos, kind: style }
+  const count = eligible(db, active).length
   const usePreset = (name: string) => {
-    const avoid = unique([...noFloor, ...d.prefs.avoid])
+    const avoid = unique([...o.avoid, ...noFloor, ...d.prefs.avoid])
     setPos(undefined)
     patch({ position: undefined })
     if (name === 'Standing only') patch({ avoid, standing: true, gear: [] })
@@ -157,7 +156,7 @@ export function Filters({
         <button
           className="primary"
           onClick={() => {
-            onDone(o, pos, style)
+            onDone(active, pos, style)
             close()
           }}
         >
@@ -200,36 +199,18 @@ export function Filters({
               setPos(undefined)
             }}
           />
-          {coach ? (
-            <label className="field">
-              <span>Position</span>
-              <select
-                value={o.standing ? 'standing' : (o.position ?? '')}
-                onChange={(ev) => {
-                  const v = ev.target.value
-                  patch({
-                    standing: v === 'standing',
-                    position: v && v !== 'standing' ? (v as Position) : undefined,
-                  })
-                }}
-              >
-                <option value="">All positions</option>
-                {positions.map((x) => (
-                  <option key={x} value={x}>
-                    {title(x)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <div className="row-fields">
+          <div className="row-fields">
+            {coach ? (
               <label className="field">
                 <span>Position</span>
                 <select
-                  value={pos ?? ''}
+                  value={o.standing ? 'standing' : (o.position ?? '')}
                   onChange={(ev) => {
-                    setPos((ev.target.value as Position) || undefined)
-                    patch({ standing: false })
+                    const v = ev.target.value
+                    patch({
+                      standing: v === 'standing',
+                      position: v && v !== 'standing' ? (v as Position) : undefined,
+                    })
                   }}
                 >
                   <option value="">All positions</option>
@@ -240,22 +221,46 @@ export function Filters({
                   ))}
                 </select>
               </label>
+            ) : (
               <label className="field">
-                <span>Movement</span>
+                <span>Position</span>
                 <select
-                  value={style ?? ''}
-                  onChange={(ev) => setStyle((ev.target.value as Kind) || undefined)}
+                  value={o.standing ? 'standing' : (pos ?? '')}
+                  onChange={(ev) => {
+                    setPos((ev.target.value as Position) || undefined)
+                    patch({ standing: false, position: undefined })
+                  }}
                 >
-                  <option value="">All types</option>
-                  {kinds.map((x) => (
+                  <option value="">All positions</option>
+                  {positions.map((x) => (
                     <option key={x} value={x}>
                       {title(x)}
                     </option>
                   ))}
                 </select>
               </label>
-            </div>
-          )}
+            )}
+            <label className="field">
+              <span>Movement</span>
+              <select
+                value={style ?? ''}
+                onChange={(ev) => setStyle((ev.target.value as Kind) || undefined)}
+              >
+                <option value="">All types</option>
+                {kinds
+                  .filter(
+                    (x) =>
+                      o.focus === 'mixed' ||
+                      ['strength', 'conditioning'].includes(x) === (o.focus === 'gym'),
+                  )
+                  .map((x) => (
+                    <option key={x} value={x}>
+                      {title(x)}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          </div>
         </section>
         <MuscleSelector value={o.muscles} onChange={(muscles) => patch({ muscles })} />
         <section>

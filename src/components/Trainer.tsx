@@ -173,7 +173,10 @@ export function AIImport({
   const [text, change] = useState(initial ?? '')
   const [copyVisible, reveal] = useState(false)
   const [copyOk, setCopy] = useState(false)
-  const example = useMemo(() => chatPrompt(options, db, prompt), [options, db, prompt])
+  const example = useMemo(
+    () => chatPrompt(options, db, prompt, d.prefs.prepare, d.prefs.switchTime),
+    [options, db, prompt, d.prefs.prepare, d.prefs.switchTime],
+  )
   const report = useMemo(
     () =>
       text.trim() ? parseRoutine(text, options, db, d.history, d.prefs.rest, d.prefs.unit) : undefined,
@@ -236,8 +239,8 @@ export function AIImport({
         />
       </label>
       <p className="caption">
-        Also accepts your own notes, one movement per line. Include sets and reps like “Bench press 3 x 8
-        @ 50 kg”.
+        You can also paste a Range workout link or notes, one movement per line. Include sets and reps
+        like “Bench press 3 x 8 @ 50 kg”.
       </p>
       {report && (
         <>
@@ -338,7 +341,7 @@ export function Trainer() {
       )
       return
     }
-    const candidates = candidateList(updated, db, [])
+    const candidates = candidateList(updated, useAPI ? db.filter((e) => !e.base) : db, [])
     if (!candidates.length) {
       finish(
         question,
@@ -354,14 +357,21 @@ export function Trainer() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             prompt: question,
-            filters: { ...updated, exclude: [] },
+            filters: {
+              ...updated,
+              exclude: [],
+              setupSeconds: d.prefs.prepare,
+              sideSwitchSeconds: d.prefs.switchTime,
+            },
             candidates,
-            previous: lastPlan?.items.map((it) => ({
-              id: it.ex,
-              seconds: it.secs,
-              reps: it.reps,
-              sets: it.sets,
-            })),
+            previous: lastPlan?.items
+              .filter((it) => !map.get(it.ex)?.base)
+              .map((it) => ({
+                id: it.ex,
+                seconds: it.secs,
+                reps: it.reps,
+                sets: it.sets,
+              })),
             summary: shareHistory ? summaryFor(d.history, map) : undefined,
           }),
           signal: AbortSignal.timeout(35000),
@@ -609,6 +619,7 @@ export function Trainer() {
               onPick={(x) =>
                 patch({
                   focus: x,
+                  kind: undefined,
                   gear: x === 'stretch' ? [] : [...equipment],
                   minutes: x === 'gym' && o.minutes === 10 ? 30 : o.minutes,
                 })

@@ -396,3 +396,48 @@
     font-size: 0.875rem;
   }
 }
+.series-chart {
+  border: 1px solid var(--edge);
+  border-radius: 17px;
+  background: var(--raised);
+  padding: 16px;
+  margin: 14px 0;
+}
+.series-chart b {
+  font-size: 1.35rem;
+  letter-spacing: -0.04em;
+}
+.series-chart span,
+.series-chart small {
+  font-size: 0.8125rem;
+  color: var(--mid);
+}
+.series-chart p.caption {
+  margin: 12px 0 0;
+}
+.series-chart .plot {
+  position: relative;
+  color: var(--mint);
+  margin: 7px 0;
+}
+.series-chart .plot svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.series-chart .plot input {
+  margin: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  cursor: ew-resize;
+  opacity: 0;
+  touch-action: pan-y;
+}
+.plot:focus-within {
+  outline: 2px solid currentColor;
+  border-radius: 8px;
+  outline-offset: 3px;
+}

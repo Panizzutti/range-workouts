@@ -409,16 +409,28 @@ export function Routines() {
 export function Schedule({ date, plan }: { date: string; plan?: Routine }) {
   const { d, close, show, set, toast } = useRange()
   const [selected, pick] = useState(date)
+  const [weeks, repeat] = useState(1)
   const cur = d.schedule.filter((t) => t.date === selected)
   const all = [...d.saved, ...[daily, ...starters].filter((p) => !d.saved.some((x) => x.id === p.id))]
   const add = (p: Routine) => {
     if (!selected) return
-    if (cur.some((x) => x.plan.id === p.id)) {
-      toast('Already scheduled for this date')
+    const dates = Array.from({ length: weeks }, (_, i) => day(addDays(asDate(selected), 7 * i)))
+    if (dates.some((x) => !/^\d{4}-\d{2}-\d{2}$/.test(x))) {
+      toast('Choose a valid date')
       return
     }
-    set((d) => ({ ...d, schedule: [...d.schedule, { id: uid(), date: selected, plan: p }] }))
-    toast('Scheduled for ' + formatDay(asDate(selected)))
+    const add = dates.filter((date) => !d.schedule.some((t) => t.date === date && t.plan.id === p.id))
+    if (!add.length) {
+      toast(weeks === 1 ? 'Already scheduled for this date' : 'Already scheduled on these dates')
+      return
+    }
+    const entries = add.map((date) => ({ id: uid(), date, plan: p }))
+    set((d) => ({ ...d, schedule: [...d.schedule, ...entries] }))
+    toast(
+      weeks === 1
+        ? 'Scheduled for ' + formatDay(asDate(selected))
+        : 'Scheduled ' + entries.length + ' new sessions',
+    )
     close()
   }
   return (
@@ -434,8 +446,32 @@ export function Schedule({ date, plan }: { date: string; plan?: Routine }) {
     >
       <label className="field">
         <span>Training date</span>
-        <input type="date" value={selected} onChange={(ev) => pick(ev.target.value)} />
+        <input
+          type="date"
+          value={selected}
+          min="1900-01-01"
+          max="9998-12-31"
+          onChange={(ev) => pick(ev.target.value)}
+        />
       </label>
+      <label className="field">
+        <span>Repeat</span>
+        <select value={weeks} onChange={(ev) => repeat(+ev.target.value)}>
+          <option value="1">Once</option>
+          {[2, 4, 8, 12].map((n) => (
+            <option key={n} value={n}>
+              Weekly for {n} weeks
+            </option>
+          ))}
+        </select>
+      </label>
+      {weeks > 1 && selected && (
+        <p className="caption">
+          Every {asDate(selected).toLocaleDateString('en-US', { weekday: 'long' })} through{' '}
+          {formatDay(addDays(asDate(selected), 7 * (weeks - 1)), true)}. Dates already scheduled are
+          skipped.
+        </p>
+      )}
       {cur.length > 0 && (
         <>
           <Section name="Scheduled" />

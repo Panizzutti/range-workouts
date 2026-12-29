@@ -19,7 +19,7 @@ import { useMemo, useState, type ChangeEvent } from 'react'
 import { ping, prepareAudio, say } from '../audio'
 import { strongCSV, toCSV } from '../history'
 import { day, formatDay, validateData, weightUnits, type Data, type Prefs, type Unit } from '../model'
-import { shareFile, storageLabel } from '../persistence'
+import { readBackup, shareFile, storageLabel } from '../persistence'
 import { useRange } from '../store'
 import {
   Confirm,
@@ -174,7 +174,7 @@ export function Settings() {
         <MenuRow
           icon={HeartPulse}
           title="Training tips & privacy"
-          copy={storageLabel() + ' · Range 1.0'}
+          copy={storageLabel() + ' · Range 1.1'}
           onClick={() => show({ kind: 'about' })}
         />
       </div>
@@ -273,7 +273,7 @@ export function About() {
     </Sheet>
   )
 }
-const handleText = async (ev: ChangeEvent<HTMLInputElement>) => {
+export const handleText = async (ev: ChangeEvent<HTMLInputElement>) => {
   const file = ev.currentTarget.files?.[0]
   ev.currentTarget.value = ''
   if (!file) return
@@ -311,7 +311,7 @@ export function Backups() {
     try {
       const source = await handleText(ev)
       if (source === undefined) return
-      const data = validateData(JSON.parse(source))
+      const data = readBackup(source)
       load(data)
     } catch {
       fail(
@@ -387,10 +387,6 @@ export function Backups() {
           action="Replace data"
           onCancel={() => ask(false)}
           onConfirm={() => {
-            if (review.session && !review.session.pausedAt) {
-              review.session.pausedAt = Math.min(Date.now(), review.lastBackup || Date.now())
-              review.session.overrun = true
-            }
             set(review)
             go('today')
             toast('Backup restored')

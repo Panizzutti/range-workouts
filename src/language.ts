@@ -70,8 +70,8 @@ const determiner = '(?:(?:my|your|any|the|our|both|either|a|an) )*'
 const series = (word: string) =>
   determiner + word + '(?: (?:(?:or|and|nor|and or) )?' + determiner + word + ')*'
 const negative =
-  '(?:no|never|avoid|except|without|exclude|skip|can t|cannot|don t|do not|must not|not using|not on|keep|can t have|i hate)'
-const ground = '(?:(?:the|a|any|dirty|cold|wet) )*(?:floor|ground|carpet|pavement)'
+  '(?:no|never|avoid|avoiding|except|without|exclude|excluding|skip|can t|cannot|don t|do not|must not|don t want to|do not want to|not using|not on|keep|can t have|i hate)'
+const ground = '(?:(?:the|a|any|this|my|gym|dirty|cold|wet) )*(?:floor|ground|carpet|pavement)'
 const dirt =
   '(?:dirty|filthy|unclean|dusty|gross|wet|cold|sticky|muddy|nasty|unsanitary|disgusting|unhygienic)'
 const floorTerms = [
@@ -81,6 +81,11 @@ const floorTerms = [
     ')?',
   '(?:(?:no |avoid |without )?(?:floor|ground) (?:contact |touching )?(?:other than|except for|except|apart from|besides|but) (?:my |the )?(?:shoes|feet|shoe soles))',
   'no mat',
+  'nothing (?:but (?:my )?(?:feet|shoes) )?(?:(?:can|should|may|to) )?(?:touch|touching|on|against) ' +
+    ground,
+  '(?:without|no|avoid|avoiding) (?:any )?(?:part of (?:my|the) body |body parts? )?(?:touching|contact with|going near|getting onto) ' +
+    ground +
+    '(?! (?:with|on|using|by|for|from))',
   '(?:stay|keep me) off ' + ground,
 ]
 function parseContact(s: string, prev: Contact[]) {
@@ -243,8 +248,22 @@ export function interpret(
     )
   )
     next.focus = 'gym'
+  if (next.focus !== o.focus || /\b(all types|any type|any movement)\b/.test(s)) next.kind = undefined
+  if (/\b(dynamic (?:warm up|warmup|stretches|stretching)|dynamic only|only dynamic)\b/.test(s)) {
+    next.focus = 'stretch'
+    next.kind = 'dynamic'
+  } else if (/\b(static (?:stretches|stretching)|static only|only static)\b/.test(s)) {
+    next.focus = 'stretch'
+    next.kind = 'static'
+  } else if (/\b(mobility only|only mobility)\b/.test(s)) {
+    next.focus = 'stretch'
+    next.kind = 'mobility'
+  } else if (/\b(?:conditioning only|only conditioning|cardio only)\b/.test(s)) {
+    next.focus = 'gym'
+    next.kind = 'conditioning'
+  }
   if (
-    /\b(seated|sitting down|sitting only|just sitting|in my chair|sitting in a chair|chair only|seated only)\b/.test(
+    /\b(seated|sitting down|sitting only|just sitting|in my chair|(?:sitting|sit) (?:in|on) (?:my |a |the )?chair|chair only|seated only)\b/.test(
       s,
     )
   ) {
@@ -267,7 +286,7 @@ export function interpret(
   next.avoid = avoid
   const skip: Muscle[] = []
   const raw = rest.replace(
-    /\b(avoid|without|exclude|skip|no|except)\s+([a-z ]{1,48}?)(?=\b(?:but|please|with|for|focus|target|on|touching|using|contact|do|include|just|only|and do|and work|and target|and focus|instead)\b|$)/g,
+    /\b(avoid|avoiding|without|exclude|excluding|skip|no|except)\s+([a-z ]{1,48}?)(?=\b(?:but|please|with|for|focus|target|on|touching|using|contact|do|include|just|only|and do|and work|and target|and focus|instead|no|exclude|avoid)\b|$)/g,
     (m, _, x) => {
       if (!/\b(?:equipment|gear|floor|ground|gym|props|support)\b/.test(x)) skip.push(...findMuscles(x))
       return ' '
@@ -287,5 +306,12 @@ export function interpret(
     !/\bno (?:equipment|chair)\b/.test(s)
   )
     next.gear = ['chair']
+  if (
+    next.position === 'seated' &&
+    /\b(?:chair|desk)\b/.test(s) &&
+    !/\b(?:no|without) (?:a )?chair\b/.test(s)
+  ) {
+    next.avoid = unique([...next.avoid, ...noFloor])
+  }
   return next
 }

@@ -749,3 +749,196 @@
     display: none;
   }
 }
+.quick-set {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 8px;
+  background: #ffffff05;
+  color: var(--muted);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  margin: 12px 0 5px;
+}
+.quick-set:focus-within {
+  border-color: var(--mint);
+}
+.quick-set input {
+  flex: 1;
+  background: none;
+  border: 0;
+  padding: 0;
+  height: 44px;
+  color: var(--white);
+}
+.quick-set input::placeholder {
+  font-size: 0.875rem;
+}
+.work-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  column-gap: 17px;
+}
+.work-secondary .swap {
+  margin: 0;
+}
+.work-secondary .text-button {
+  font-size: 0.875rem;
+}
+@media (max-width: 420px) {
+  .work-secondary .text-button {
+    font-size: 0.8125rem;
+  }
+  .work-secondary {
+    column-gap: 14px;
+  }
+}
+.gear-cue {
+  display: block;
+  color: var(--mint);
+  line-height: 1.3;
+  font-size: 0.875rem;
+  font-weight: 700;
+  margin-bottom: 7px;
+}
+/* Keep the timer and pause control together on smaller phones. Details and
+   form notes remain within reach, even with generous system font sizes. */
+@media (max-width: 720px) and (orientation: portrait) {
+  .work-layout {
+    row-gap: 5px;
+  }
+  .work-layout .work-visual,
+  .work-layout .work-controls {
+    display: contents;
+  }
+  .work-visual h1 {
+    order: 1;
+    margin: 0 0 7px;
+    overflow-wrap: anywhere;
+  }
+  .work-visual .work-coach {
+    order: 2;
+  }
+  .work-controls .note-box {
+    order: 3;
+    margin: 8px 0 0;
+  }
+  .work-controls .phase-label {
+    order: 4;
+    margin-top: 10px;
+  }
+  .work-controls .set-form,
+  .work-controls .countdown {
+    order: 5;
+  }
+  .work-controls .countdown {
+    text-align: center;
+    margin: 0;
+  }
+  .work-controls .time-track {
+    order: 6;
+    margin: 0 0 10px;
+  }
+  .work-controls .work-actions {
+    order: 7;
+    margin-top: 3px;
+  }
+  .work-visual .work-caption {
+    order: 8;
+  }
+  .work-controls .up-next {
+    order: 9;
+    margin-top: 6px;
+  }
+  .work-controls .work-secondary {
+    order: 10;
+  }
+}
+@media (max-width: 720px) and (max-height: 680px) and (orientation: portrait) {
+  .work-layout .work-visual .work-coach {
+    height: clamp(155px, 26dvh, 184px);
+    min-height: 145px;
+  }
+  .work-visual h1 {
+    font-size: 1.2rem;
+  }
+  .work-controls .phase-label {
+    margin-top: 5px;
+  }
+  .work-controls .countdown {
+    font-size: 3.4rem;
+  }
+}
+.focus-timer {
+  background: #0b0f11a3;
+  border-top: 1px solid var(--edge);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: clamp(12px, 2.4dvh, 25px) 18px;
+  gap: 6px;
+}
+.focus-timer span {
+  font-size: 1.1rem;
+  color: var(--mint);
+  font-weight: 800;
+}
+.focus-timer strong {
+  font-size: clamp(1.1rem, 4vw, 1.65rem);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.focus-timer [role='timer'] {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(3.75rem, 12dvh, 7rem);
+  letter-spacing: -0.05em;
+  line-height: 1.15;
+}
+.focus-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.coach .focus-timer button {
+  display: inline-flex;
+  font-weight: 750;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  background: #ffffff13;
+  min-width: 57px;
+  min-height: 50px;
+  padding: 12px;
+}
+.coach .focus-timer button:nth-child(2),
+.coach .focus-timer > button {
+  color: var(--ink);
+  background: var(--mint);
+  min-width: 124px;
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .coach.work-coach.expanded {
+    flex-direction: row;
+  }
+  .focus-timer {
+    width: min(47vw, 360px);
+    padding-right: max(16px, var(--safe-right));
+    justify-content: center;
+  }
+  .coach.work-coach.expanded .coach-controls {
+    right: auto;
+    left: max(5px, var(--safe-left));
+    top: 46px;
+  }
+  .focus-timer strong {
+    font-size: 1.05rem;
+  }
+  .focus-timer [role='timer'] {
+    font-size: 3.65rem;
+  }
+}

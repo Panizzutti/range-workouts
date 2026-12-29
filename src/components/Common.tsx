@@ -18,10 +18,11 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { shoeOnly } from '../builder'
+import { floorLabel, shoeOnly } from '../builder'
 import { Figure } from '../coach/Figure'
+import posters from '../data/preview-map.json'
 import type { Exercise } from '../data/types'
-import { levelLabel, minutes, rarityLabel, summarize, title, type Routine } from '../model'
+import { labelGear, levelLabel, minutes, rarityLabel, summarize, title, type Routine } from '../model'
 import { duration } from '../session'
 import { useRange } from '../store'
 type Btn = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -152,6 +153,12 @@ export function Sheet({
   useEffect(() => {
     const el = ref.current!,
       prev = document.activeElement as HTMLElement
+    const prior = [...document.querySelectorAll<HTMLElement>('#root, .sheet-wrap')].filter(
+      (n) => n !== el && !n.inert,
+    )
+    prior.forEach((n) => {
+      n.inert = true
+    })
     function key(e: KeyboardEvent) {
       if (
         document.querySelectorAll('.sheet-wrap')[document.querySelectorAll('.sheet-wrap').length - 1] !==
@@ -185,6 +192,9 @@ export function Sheet({
     el.querySelector<HTMLElement>('.sheet-head button')?.focus({ preventScroll: true })
     return () => {
       window.removeEventListener('keydown', key)
+      prior.forEach((n) => {
+        n.inert = false
+      })
       prev?.focus?.({ preventScroll: true })
     }
   }, [])
@@ -287,8 +297,9 @@ export function Counter({
   labelOnly?: boolean
 }) {
   const [edit, setEdit] = useState<string | null>(null)
+  const decimal = step % 1 !== 0 || unit === 'kg' || unit === 'lb' || /weight|target/i.test(label)
   const limit = (v: number) =>
-    Math.max(min, Math.min(max, Number((step >= 1 ? Math.round(v) : v).toFixed(2))))
+    Math.max(min, Math.min(max, Number((decimal ? v : Math.round(v)).toFixed(2))))
   return (
     <div className="counter">
       <span>{label}</span>
@@ -302,7 +313,7 @@ export function Counter({
         <div className="num-input">
           <input
             aria-label={label}
-            inputMode={step % 1 !== 0 ? 'decimal' : 'numeric'}
+            inputMode={decimal ? 'decimal' : 'numeric'}
             type="text"
             value={edit ?? value}
             onFocus={(ev) => {
@@ -336,6 +347,25 @@ export function Counter({
     </div>
   )
 }
+export function SideChoice({
+  value,
+  onChange,
+}: {
+  value?: 'left' | 'right'
+  onChange: (v?: 'left' | 'right') => void
+}) {
+  return (
+    <div className="preference">
+      <b>Train</b>
+      <Segment
+        items={['both', 'left', 'right'] as const}
+        selected={value ?? 'both'}
+        label="Train sides"
+        onPick={(s) => onChange(s === 'both' ? undefined : s)}
+      />
+    </div>
+  )
+}
 export function Segment<T extends string>({
   items,
   selected,
@@ -355,6 +385,30 @@ export function Segment<T extends string>({
         </button>
       ))}
     </div>
+  )
+}
+const previewIndex: Record<string, number> = posters
+export function Thumbnail({ e }: { e: Exercise }) {
+  const i = previewIndex[e.base ?? e.id]
+  if (!Number.isInteger(i))
+    return (
+      <span className="figure-bg">
+        <Figure e={e} />
+      </span>
+    )
+  const x = i % 10,
+    y = Math.floor(i / 10) % 10
+  return (
+    <span
+      aria-hidden="true"
+      className="figure-bg"
+      style={{
+        backgroundImage: 'url(/previews/moves-' + Math.floor(i / 100) + '.webp)',
+        backgroundPosition: (100 * x) / 9 + '% ' + (100 * y) / 9 + '%',
+        backgroundColor: '#1d2528',
+        backgroundSize: '1000% 1000%',
+      }}
+    />
   )
 }
 export function ExerciseRow({
@@ -377,24 +431,24 @@ export function ExerciseRow({
     <div className={'exercise-row' + (compact ? ' compact' : '')}>
       <button className="row-main" onClick={click ?? (() => show({ kind: 'exercise', ex: e.id }))}>
         {index !== undefined && <span className="row-index">{index + 1}</span>}
-        <span className="figure-bg">
-          <Figure e={e} t={0.95} />
-        </span>
+        <Thumbnail e={e} />
         <span className="row-title">
           <strong>{e.name}</strong>
           <small>
             {description ??
-              summarize(e.primary, 2) + (e.gear.length ? ' · ' + title(e.gear[0]) : ' · Bodyweight')}
+              summarize(e.primary, 2) + (e.gear.length ? ' · ' + labelGear(e.gear[0]) : ' · Bodyweight')}
           </small>
           {!compact && (
             <span className="mini-tags">
               <span>{levelLabel[e.level]}</span>
-              {shoeOnly(e) && (
-                <span>
-                  <Footprints size={12} />
-                  Shoes only
-                </span>
-              )}
+              <span
+                className={shoeOnly(e) ? 'shoes' : ''}
+                title={'Floor contact including setup and exit · ' + e.contacts.map(title).join(', ')}
+                aria-label={'Floor contact · ' + e.contacts.join(', ')}
+              >
+                <Footprints size={12} />
+                {floorLabel(e)}
+              </span>
               {e.rarity >= 4 && (
                 <span className="rare">
                   <Sparkles size={12} />
@@ -453,9 +507,7 @@ export function PlanRow({ plan, copy, action }: { plan: Routine; copy?: string; 
         {plan.art !== undefined ? (
           <Artwork art={plan.art} />
         ) : (
-          <span className="figure-bg">
-            <Figure e={map.get(plan.items[0].ex)!} />
-          </span>
+          <Thumbnail e={map.get(plan.items[0].ex)!} />
         )}
         <span className="row-title">
           <strong>{plan.name}</strong>

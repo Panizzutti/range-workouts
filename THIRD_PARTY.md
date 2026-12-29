@@ -5,4 +5,4 @@
 * Local typography uses Manrope and Barlow Condensed, distributed by Fontsource. The icon set is Lucide and the renderer is Three.js. See [licenses](licenses).
 * Range's routine photographs are generated illustrations of fictional adult athletes. The instructional demos are 3D animations created with the rig and keyframes in this repository.
 
-The movement collection is authored for this project. Rarity levels are editorial estimates. Exercise information is general fitness education, not individual medical clearance or treatment.
+The movement collection is authored for this project. Rarity levels are editorial estimates. Exercise information is general fitness education. Ask a qualified clinician for individual medical guidance.

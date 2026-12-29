@@ -5,9 +5,12 @@ import {
   History,
   Info,
   List,
+  ListPlus,
+  Mic,
   MoreHorizontal,
   Pause,
   Play,
+  Plus,
   Repeat2,
   SkipForward,
   Undo2,
@@ -27,10 +30,12 @@ import {
   asKg,
   clock,
   displayWeight,
+  labelGear,
   lastSet,
   logTags,
   longTime,
   title,
+  toItem,
   unique,
   type Active,
   type Logged,
@@ -38,7 +43,10 @@ import {
   type History as RecordData,
   type Task,
 } from '../model'
+import { quickSet } from '../quickSet'
 import {
+  addMovement,
+  addRound,
   advance,
   confirmStep,
   elapsed,
@@ -48,6 +56,7 @@ import {
   pause,
   remaining,
   shareStats,
+  skipMovement,
   swapRemaining,
   undo,
 } from '../session'
@@ -78,6 +87,8 @@ function SetEntry({
     unit = d.prefs.unit
   const prev = lastSet(d.history, e.id, t.round)
   const last = a.logs.findLast((l) => l.ex === e.id && l.tag !== 'Warm-up')
+  const [quick, typeQuick] = useState('')
+  const parsed = quickSet(quick, unit)
   const [kg, weigh] = useState(last?.kg ?? item.kg)
   const [reps, count] = useState(last?.reps || item.reps)
   const [rpe, effort] = useState<number | undefined>()
@@ -119,6 +130,46 @@ function SetEntry({
         />
         <Counter label="Reps" value={reps} min={1} max={500} change={count} />
       </div>
+      <div className="quick-set">
+        <Mic size={17} aria-hidden="true" />
+        <input
+          aria-label="Type or dictate a set"
+          maxLength={150}
+          value={quick}
+          onChange={(ev) => typeQuick(ev.target.value)}
+          placeholder={'Type or dictate “40 ' + unit + ' for 8”'}
+        />
+        {quick && (
+          <button
+            className="text-button"
+            disabled={!parsed}
+            onClick={() => {
+              if (!parsed) return
+              if (parsed.kg !== undefined) weigh(parsed.kg)
+              if (parsed.reps !== undefined) count(parsed.reps)
+              if (parsed.rpe !== undefined) effort(parsed.rpe)
+              if (parsed.tag) mark(parsed.tag)
+              typeQuick('')
+            }}
+          >
+            Apply
+          </button>
+        )}
+      </div>
+      {quick && (
+        <p className="caption">
+          {parsed
+            ? [
+                parsed.kg !== undefined ? displayWeight(parsed.kg, unit) + ' ' + unit : '',
+                parsed.reps ? parsed.reps + ' reps' : '',
+                parsed.rpe ? 'RPE ' + parsed.rpe : '',
+                parsed.tag,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            : 'Use weight × reps, such as 40 × 8, or a number followed by reps.'}
+        </p>
+      )}
       <button className="text-button" onClick={() => toggle(!options)}>
         Set type, effort & notes {options ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
       </button>
@@ -160,7 +211,7 @@ function SetEntry({
       )}
       <button
         className="primary complete-set"
-        disabled={!!a.pausedAt}
+        disabled={!!a.pausedAt || !!quick.trim()}
         onClick={() => onLog({ kg, reps, rpe, tag, note })}
       >
         <Check size={19} />
@@ -246,18 +297,25 @@ export function Workout({ session: a }: { session: Active }) {
       return
     }
     if (paused) return
-    let prev = 0
+    let prev = 0,
+      observed = Date.now()
     function beat() {
       const n = Date.now()
+      if (document.hidden) return
+      if (n - observed > 4000 && t.kind === 'hold') {
+        setA((s) => (s.pausedAt || s.pos !== a.pos ? s : { ...pause(s, observed), overrun: true }))
+        return
+      }
       tick(n)
       if (t.kind === 'set') return
       const left = Math.ceil(remaining(a, n) / 1000)
       if (!left) {
-        setA((s) => (s.pos === a.pos ? advance(s, n) : s))
+        setA((s) => (s.pos === a.pos ? advance(s, n, observed) : s))
         return
       }
       if (left !== prev && left <= 3 && d.prefs.sounds) ping(left === 1 ? 950 : 650)
       prev = left
+      observed = n
     }
     const id = setInterval(beat, t.kind === 'set' ? 500 : 120)
     beat()
@@ -276,7 +334,7 @@ export function Workout({ session: a }: { session: Active }) {
     // Hold progress at the point where iOS hides the app. A missed countdown
     // cannot transition into another exercise while the phone is locked.
     function hidden() {
-      if (document.hidden && t?.kind !== 'rest') {
+      if (document.hidden) {
         silence()
         setA((s) => (s.pausedAt ? s : { ...pause(s), overrun: true }))
       } else if (!document.hidden) {
@@ -303,6 +361,12 @@ export function Workout({ session: a }: { session: Active }) {
   const label = hold && e.kind !== 'static' ? 'Move' : cueLabels[t.kind]
   const headline = resting ? 'Take a breath' : e.name
   const pct = manual ? 0 : Math.max(0, Math.min(1, 1 - remaining(a, now) / Math.max(a.stageMs, 1)))
+  const display = resting && upcoming ? upcoming : e
+  // Ease into a static stretch once, then keep the model at the target
+  // instead of showing the user repeated entries into a sustained hold.
+  const ease = (v: number) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, v)))
+  const position =
+    hold && e.kind === 'static' ? ease((Math.min(pct, 1 - pct) * a.stageMs) / 1700) : undefined
   const togglePause = () => {
     tick(Date.now())
     if (paused) prepareAudio(d.prefs)
@@ -315,7 +379,7 @@ export function Workout({ session: a }: { session: Active }) {
   function skip() {
     setA((s) => go(s, s.pos + 1, Date.now()))
   }
-  function swap() {
+  function chooseMovement(append = false) {
     if (!paused) setA((s) => pause(s))
     const rules = a.plan.filters ?? {
       ...baseOptions(d.prefs),
@@ -326,6 +390,17 @@ export function Workout({ session: a }: { session: Active }) {
     const pool = eligible(db, rules).filter(
       (x) => !d.prefs.hidden.includes(x.id) && !d.prefs.avoid.some((c) => x.contacts.includes(c)),
     )
+    if (append) {
+      show({
+        kind: 'picker',
+        allowed: pool.map((e) => e.id),
+        onPick: (n) => {
+          setA((s) => addMovement(s, toItem(n, d.history, d.prefs.rest), d.prefs, map))
+          toast(n.name + ' added at the end')
+        },
+      })
+      return
+    }
     const matches = alternatives(
       e,
       rules,
@@ -342,7 +417,7 @@ export function Workout({ session: a }: { session: Active }) {
     ? a.tasks[a.pos + 1]
       ? map.get(a.plan.items[a.tasks[a.pos + 1].index].ex)?.name
       : 'Finish session'
-    : t.side === 'left' && e.unilateral
+    : t.side === 'left' && e.unilateral && !it.onlySide
       ? 'Right side'
       : upcoming?.name
   return (
@@ -391,12 +466,45 @@ export function Workout({ session: a }: { session: Active }) {
           </div>
           <h1 aria-live="polite">{headline}</h1>
           <Coach
-            e={resting && upcoming ? upcoming : e}
-            startMirrored={t.side === 'right'}
+            e={display}
+            frame={position}
+            frozen={paused}
+            startMirrored={resting ? next?.side === 'right' : t.side === 'right'}
             interactive={false}
             className="work-coach"
+            expandedPanel={(exit) => (
+              <div className="focus-timer">
+                <span>
+                  {paused ? 'Paused' : label}
+                  {t.side !== 'both' ? ' · ' + title(t.side) : ''}
+                </span>
+                <strong>{resting && upcoming ? 'Next · ' + upcoming.name : headline}</strong>
+                {manual ? (
+                  <button onClick={exit}>Back to set log</button>
+                ) : (
+                  <>
+                    <div role="timer">{clock(sec)}</div>
+                    <div className="focus-actions">
+                      <button aria-label="Add ten seconds" onClick={() => setA((s) => extra(s, 10))}>
+                        +10s
+                      </button>
+                      <button onClick={togglePause}>
+                        {paused ? <Play /> : <Pause />}
+                        {paused ? 'Resume' : 'Pause'}
+                      </button>
+                      <button aria-label="Skip stage" onClick={skip}>
+                        <SkipForward />
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
           />
           <div className="work-caption">
+            {display.gear.length > 0 && (
+              <b className="gear-cue">{display.gear.map(labelGear).join(' · ')}</b>
+            )}
             <p>
               {resting
                 ? 'Take a sip of water and set up for your next set.'
@@ -476,15 +584,45 @@ export function Workout({ session: a }: { session: Active }) {
               <strong>{nextLabel}</strong>
             </div>
           )}
-          {!resting && !a.logs.some((x) => x.index === t.index) && (
-            <button className="text-button swap" onClick={swap}>
-              <Repeat2 size={16} /> Swap exercise
-            </button>
-          )}
+          <div className="work-secondary">
+            {(manual || resting || it.sets > 1) && it.sets < 50 && (
+              <button
+                className="text-button"
+                onClick={() => {
+                  setA((s) => addRound(s, d.prefs, map))
+                  toast(it.group ? 'Circuit round added' : 'Set added')
+                }}
+              >
+                <Plus size={16} /> {it.group ? 'Add round' : 'Add set'}
+              </button>
+            )}
+            {!resting && !a.logs.some((x) => x.index === t.index) && (
+              <button className="text-button swap" onClick={() => chooseMovement()}>
+                <Repeat2 size={16} /> Swap exercise
+              </button>
+            )}
+            {a.plan.items.length < 120 && (
+              <button className="text-button" onClick={() => chooseMovement(true)}>
+                <ListPlus size={16} /> Add move
+              </button>
+            )}
+          </div>
         </section>
       </div>
       {panel === 'list' && (
-        <Sheet title="Session list" close={() => open(null)}>
+        <Sheet
+          title="Session list"
+          close={() => open(null)}
+          foot={
+            <button
+              disabled={a.plan.items.length >= 120}
+              className="primary"
+              onClick={() => chooseMovement(true)}
+            >
+              <Plus size={17} /> Add exercise
+            </button>
+          }
+        >
           {a.plan.items.map((x, i) => (
             <ExerciseRow
               key={i}
@@ -527,6 +665,17 @@ export function Workout({ session: a }: { session: Active }) {
             icon={Weight}
             onClick={() => show({ kind: 'plates' })}
           />
+          {!resting && (
+            <MenuRow
+              title={it.group ? 'Skip this turn' : 'Skip this exercise'}
+              copy="Keep completed sets and move ahead"
+              icon={SkipForward}
+              onClick={() => {
+                open(null)
+                setA((s) => skipMovement(s))
+              }}
+            />
+          )}
           <MenuRow title="Discard session" icon={X} destructive onClick={() => open('discard')} />
         </Sheet>
       )}

@@ -5,6 +5,7 @@ export function useOffline() {
   const [online, setOnline] = useState(navigator.onLine)
   const [offlineReady, mark] = useState(false)
   const [offlineDetail, note] = useState('Preparing your offline library…')
+  const [updateReady, pending] = useState(false)
   const reg = useRef<ServiceWorkerRegistration | undefined>(undefined)
   const check = useCallback(async (force = false) => {
     if (!supported()) {
@@ -23,11 +24,22 @@ export function useOffline() {
           updateViaCache: 'none',
         })
       const r = reg.current
-      if (force && navigator.onLine) await r.update()
+      if (force && navigator.onLine) {
+        try {
+          await r.update()
+        } catch {
+          // A check for a new worker failing does not invalidate the current cache.
+          if (!r.active) throw Error('Missing active worker')
+        }
+      }
       const watch = (sw: ServiceWorker | null) => {
         if (!sw) return
         const update = () => {
-          if (sw.state === 'activated') sw.postMessage({ type: 'CHECK' })
+          if (sw.state === 'installed' && r.active) pending(true)
+          if (sw.state === 'activated') {
+            pending(false)
+            sw.postMessage({ type: 'CHECK' })
+          }
           if (sw.state === 'redundant' && !r.active) {
             mark(false)
             note('Download incomplete. Check your connection and free space.')
@@ -69,5 +81,13 @@ export function useOffline() {
       window.removeEventListener('offline', network)
     }
   }, [check])
-  return { online, offlineReady, offlineDetail, retryCache: () => void check(true) }
+  return {
+    online,
+    offlineReady,
+    offlineDetail:
+      updateReady && offlineReady
+        ? 'An update is ready. Close every Range window and reopen after training to apply it.'
+        : offlineDetail,
+    retryCache: () => void check(true),
+  }
 }

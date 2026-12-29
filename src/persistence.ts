@@ -82,6 +82,17 @@ export function writeData(data: Data) {
   return next
 }
 export const pendingWrites = () => queue
+export function readBackup(source: string, now = Date.now()) {
+  const data = validateData(JSON.parse(source.replace(/^\uFEFF/, '')))
+  const session = data.session
+  if (session && !session.pausedAt) {
+    // Restoring an active timer after several days must not count that gap.
+    const latest = session.end - session.stageMs
+    session.pausedAt = Math.min(now, Math.max(session.started, latest, data.lastBackup || latest))
+    session.overrun = true
+  }
+  return data
+}
 export async function shareFile(file: File) {
   if (navigator.canShare?.({ files: [file] })) {
     try {
