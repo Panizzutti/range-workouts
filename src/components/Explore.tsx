@@ -42,6 +42,8 @@ import {
   title,
   toggle,
   toItem,
+  gymHistory,
+  currentGym,
   uid,
   unique,
   type Custom,
@@ -106,10 +108,11 @@ export function Explore({
   const o = useMemo(
     () => ({
       ...f.o,
+      gymGear: currentGym(d.prefs)?.gear,
       avoid: unique([...f.o.avoid, ...d.prefs.avoid]),
       exclude: unique([...f.o.exclude, ...d.prefs.hidden]),
     }),
-    [f.o, d.prefs.avoid, d.prefs.hidden],
+    [f.o, d.prefs],
   )
   const patch = (p: Partial<Options>) => {
     set({ ...f, o: { ...f.o, ...p } })
@@ -236,6 +239,11 @@ export function Explore({
           </button>
         </div>
       </div>
+      {currentGym(d.prefs) && o.focus !== 'stretch' && !picker && (
+        <button className="text-button" onClick={() => show({ kind: 'gym' })}>
+          Gym · {currentGym(d.prefs)!.name} · Change
+        </button>
+      )}
       <div className="explore-layout">
         <aside className={'panel explore-body' + (byBody ? ' body-open' : '')}>
           <button className="topline" onClick={() => toggleBody(!byBody)}>
@@ -376,6 +384,7 @@ export function ExerciseDetail({ id }: { id: string }) {
   const { map, d, show, favorite, start, set, toast } = useRange(),
     e = map.get(id)!
   const [tab, pick] = useState<'Guide' | 'Muscles' | 'History'>('Guide')
+  const [focus, highlight] = useState<'primary' | 'secondary' | 'both'>('both')
   const fav = d.stars.includes(id)
   const [mirrored, mirror] = useState(false)
   const guide = sideGuide(e, mirrored)
@@ -386,7 +395,7 @@ export function ExerciseDetail({ id }: { id: string }) {
     title(e.position),
     ...(e.gear.length ? e.gear.map(labelGear) : ['Bodyweight']),
   ]
-  const plan: Routine = { id: uid(), name: e.name, items: [toItem(e, d.history, d.prefs.rest)] }
+  const plan: Routine = { id: uid(), name: e.name, items: [toItem(e, gymHistory(d), d.prefs.rest)] }
   const blocked = safePlan(plan, d.prefs, map).length > 0
   return (
     <Sheet
@@ -421,7 +430,9 @@ export function ExerciseDetail({ id }: { id: string }) {
       <h2 className="big-heading">{e.name}</h2>
       {blocked && (
         <Message warn>
-          This movement conflicts with your saved exclusions. You can still review its form guide.
+          This movement conflicts with your exclusions or available equipment
+          {currentGym(d.prefs) ? ' at ' + currentGym(d.prefs)!.name : ''}. You can still review its form
+          guide.
         </Message>
       )}
       {!blocked && e.level === 3 && (
@@ -449,7 +460,7 @@ export function ExerciseDetail({ id }: { id: string }) {
           for the variation.
         </Message>
       )}
-      <Coach e={e} onMirror={mirror} />
+      <Coach e={e} onMirror={mirror} focus={focus} onFocusChange={highlight} />
       <div className="detail-meta">
         <span>
           <Clock3 size={15} />
@@ -508,9 +519,14 @@ export function ExerciseDetail({ id }: { id: string }) {
           </details>
           <MenuRow
             title={hidden ? 'Include in suggestions again' : 'Exclude this exercise'}
+            copy="Remember this choice in future workouts and swaps."
             icon={hidden ? Undo2 : Ban}
             onClick={() => {
-              set((v) => ({ ...v, prefs: { ...v.prefs, hidden: toggle(v.prefs.hidden, e.id) } }))
+              set((v) => ({
+                ...v,
+                stars: hidden ? v.stars : v.stars.filter((s) => s !== id),
+                prefs: { ...v.prefs, hidden: toggle(v.prefs.hidden, e.id) },
+              }))
               toast(hidden ? 'Exercise included' : 'Excluded from suggestions')
             }}
           />
@@ -541,11 +557,29 @@ export function ExerciseDetail({ id }: { id: string }) {
       )}
       {tab === 'Muscles' && (
         <div className="target-info">
-          <MuscleMap primary={e.primary} secondary={e.secondary} />
-          <h3>Primary</h3>
-          <p>{e.primary.map(title).join(', ')}</p>
-          <h3>Secondary</h3>
-          <p>{e.secondary.map(title).join(', ') || 'None listed'}</p>
+          <MuscleMap
+            primary={focus === 'secondary' ? [] : e.primary}
+            secondary={focus === 'primary' ? [] : e.secondary}
+          />
+          <div className="focus-rows">
+            {(['primary', 'secondary'] as const).map((role) => (
+              <button
+                key={role}
+                aria-label={
+                  title(role) + ' muscles · ' + (e[role].map(title).join(', ') || 'None listed')
+                }
+                aria-pressed={focus === role}
+                disabled={!e[role].length}
+                onClick={() => highlight(focus === role ? 'both' : role)}
+              >
+                <strong>{title(role)}</strong>
+                <span>{e[role].map(title).join(', ') || 'None listed'}</span>
+              </button>
+            ))}
+          </div>
+          {e.secondary.length > 0 && (
+            <p className="caption">Tap a group to isolate it on both models. Tap again to see both.</p>
+          )}
         </div>
       )}
       {tab === 'History' &&

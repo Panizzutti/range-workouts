@@ -3,6 +3,7 @@ import { equipment, muscles, type Exercise, type Muscle } from './data/types'
 import { interpret } from './language'
 import {
   blank,
+  currentGym,
   defaults,
   gearOf,
   noFloor,
@@ -199,7 +200,8 @@ export function reason(e: Exercise, o: Options) {
     (noFloor.every((t) => o.avoid.includes(t)) && !shoeOnly(e))
   )
     return 'Excluded floor contact'
-  if (e.gear.some((g) => !o.gear.includes(g))) return 'Unavailable equipment'
+  if (e.gear.some((g) => !o.gear.includes(g) || (isGym(e) && o.gymGear && !o.gymGear.includes(g))))
+    return 'Unavailable equipment'
   if (o.standing && e.position !== 'standing') return 'Standing only'
   if (o.position && o.position !== e.position) return 'Different position'
   if (o.kind && o.kind !== e.kind) return 'Different movement type'
@@ -222,8 +224,18 @@ export function reason(e: Exercise, o: Options) {
   return ''
 }
 export const eligible = (db: Exercise[], o: Options) => db.filter((e) => !reason(e, o))
+export function withGym(o: Options, p: Prefs): Options {
+  const gym = currentGym(p)
+  const { gymGear, ...rules } = o
+  if (!gym) return rules
+  return {
+    ...rules,
+    gymGear: gym.gear,
+    gear: o.focus === 'gym' ? o.gear.filter((g) => gym.gear.includes(g)) : o.gear,
+  }
+}
 export function baseOptions(prefs: Prefs): Options {
-  return { ...defaults, avoid: [...prefs.avoid], exclude: [...prefs.hidden] }
+  return withGym({ ...defaults, avoid: [...prefs.avoid], exclude: [...prefs.hidden] }, prefs)
 }
 // For repeat filters a custom variation and its original demo count as the same
 // movement. Only completed exercises count, not skipped items on the plan.
@@ -236,6 +248,32 @@ export function usedMoves(profile: Personal, period: 'week' | 'ever', now = Date
       .flatMap((h) => h.logs.map((l) => bases.get(l.ex) ?? l.ex)),
   )
   return { period, ids }
+}
+// Keep rules, never copies of private history/favorites or transient gym restrictions.
+export function rememberOptions(o: Options, p: Prefs): Options {
+  return {
+    ...o,
+    gymGear: undefined,
+    avoid: o.avoid.filter((c) => !p.avoid.includes(c)),
+    exclude: o.exclude.filter((id) => !p.hidden.includes(id)),
+    onlyFavorites: o.onlyFavorites ? [] : undefined,
+    avoidUsed: o.avoidUsed ? { period: o.avoidUsed.period, ids: [] } : undefined,
+  }
+}
+export function coachOptions(d: Data) {
+  const p = d.prefs,
+    s = p.coachDefaults
+  if (!s) return baseOptions(p)
+  return withGym(
+    {
+      ...s,
+      avoid: unique([...s.avoid, ...p.avoid]),
+      exclude: unique([...s.exclude, ...p.hidden]),
+      onlyFavorites: s.onlyFavorites ? [...d.stars] : undefined,
+      avoidUsed: s.avoidUsed ? usedMoves(d, s.avoidUsed.period) : undefined,
+    },
+    p,
+  )
 }
 const families: [RegExp, RegExp][] = [
   [/\bsquats?\b/, /\bsquats?\b/],
@@ -278,8 +316,27 @@ function omittedMovements(s: string) {
   return [...ids]
 }
 export function parsePrompt(input: string, o: Options = defaults, personal?: Personal): Options {
-  const request = clean(input).slice(0, 2400)
-  const next = interpret(request, o, clean, findMuscles)
+  const request = clean(input)
+    .slice(0, 2400)
+    .replace(
+      /\b(?:i dislike|i really hate|i don t like|odio|non mi piacciono|non mi piace)\b/g,
+      'i hate',
+    )
+    .replace(/\baffondi\b/g, 'lunges')
+    .replace(/\bpiegamenti\b/g, 'push ups')
+    .replace(/\bstacchi\b/g, 'deadlifts')
+    .replace(/\bpalestra\b/g, 'gym')
+    .replace(/\bpavimento sporco\b/g, 'dirty floor')
+    .replace(/\b(?:senza attrezzi|a corpo libero)\b/g, 'no equipment')
+    .replace(/\bminuti\b/g, 'minutes')
+    .replace(/\bin piedi\b/g, 'standing')
+    .replace(/\b(?:rari|rare|insoliti)\b/g, 'rare')
+  // A disliked exercise should not set the session's muscle or gear.
+  const positive = request.replace(
+    /\bi hate .{1,110}?(?=\b(?:but|please|with|for|focus|target|using|instead|no|include|except|exclude|avoid)\b|$)/g,
+    ' ',
+  )
+  const next = interpret(positive, o, clean, findMuscles)
   next.targets = readTargets(input, o.targets)
   if (
     next.targets?.reps &&
@@ -337,7 +394,7 @@ export function parsePrompt(input: string, o: Options = defaults, personal?: Per
 /** The server only needs the approved candidate list. Keep saved preferences
  * and movement history out of the filters sent to the model. */
 export function requestFilters(o: Options) {
-  const { onlyFavorites, avoidUsed, exclude, ...filters } = o
+  const { onlyFavorites, avoidUsed, exclude, gymGear, ...filters } = o
   return filters
 }
 export function previewOptions(o: Options) {
@@ -365,12 +422,19 @@ export function previewOptions(o: Options) {
   )
   return parts.join(' · ')
 }
-export function rank(pool: Exercise[], o: Options, history: History[], random = Math.random) {
+export function rank(
+  pool: Exercise[],
+  o: Options,
+  history: History[],
+  random = Math.random,
+  stars: string[] = [],
+) {
   const recent = new Set(history.slice(0, 3).flatMap((h) => h.logs.map((l) => l.ex)))
   const scored = pool.map((e) => ({
     e,
     score:
       random() * 2 +
+      (stars.includes(e.id) ? 1.15 : 0) +
       (recent.has(e.id) ? -0.9 : 0) +
       (o.rare >= 4 ? (e.rarity - 3) * 0.4 : (4 - e.rarity) * 0.19) +
       (o.gear.length && o.gear.length < 4 && e.gear.length ? (o.focus === 'gym' ? 2.9 : 0.5) : 0),
@@ -420,11 +484,16 @@ export function generate(
   history: History[] = [],
   p = blank().prefs,
   random = Math.random,
+  stars: string[] = [],
 ): Routine | null {
+  o = withGym(
+    { ...o, avoid: unique([...o.avoid, ...p.avoid]), exclude: unique([...o.exclude, ...p.hidden]) },
+    p,
+  )
   const map = new Map(db.map((e) => [e.id, e]))
   const pool = eligible(db, o)
   if (!pool.length) return null
-  const order = rank(pool, o, history, random)
+  const order = rank(pool, o, history, random, stars)
   const items: Item[] = [],
     budget = o.minutes * 60,
     plan = {
@@ -439,7 +508,15 @@ export function generate(
   const count = o.targets?.moves
   for (let i = 0; i < Math.min(order.length, count ?? 36); i++) {
     const e = order[i],
-      item = applyTargets(toItem(e, history, p.rest), e, o.targets)
+      item = applyTargets(
+        toItem(
+          e,
+          history.filter((h) => h.gymId === p.activeGym),
+          p.rest,
+        ),
+        e,
+        o.targets,
+      )
     if (e.position === 'hanging' && e.level === 3 && o.level < 3) continue
     const before = duration(plan, p, map)
     if (!count && before >= budget * 0.99) break
@@ -467,25 +544,76 @@ export function generate(
   if (!o.targets?.seconds && !count) fitItems(items, budget, p, map)
   return plan
 }
-export function alternatives(e: Exercise, o: Options, db = exercises, omit: string[] = []) {
+// Rank only genuinely compatible options. Preserve timing mode and focus,
+// then prefer similar movement patterns, side, setup and favorite exercises.
+export function alternatives(
+  e: Exercise,
+  o: Options,
+  db = exercises,
+  omit: string[] = [],
+  stars: string[] = [],
+  oneSide = false,
+) {
+  const words = (x: Exercise) =>
+    clean(x.name)
+      .split(' ')
+      .filter(
+        (t) =>
+          t.length >= 3 &&
+          ![
+            'the',
+            'and',
+            'with',
+            'stretch',
+            'seated',
+            'standing',
+            'dumbbell',
+            'barbell',
+            'machine',
+            'cable',
+            'single',
+            'arm',
+            'leg',
+          ].includes(t),
+      )
+  const pattern = words(e)
+  const score = (m: Exercise) =>
+    (m.kind === e.kind ? 10 : 0) +
+    (m.primary[0] === e.primary[0] ? 7 : 0) +
+    4 * m.primary.filter((t) => e.primary.includes(t)).length +
+    2 * m.secondary.filter((t) => e.secondary.includes(t)).length +
+    5 * words(m).filter((t) => pattern.includes(t)).length +
+    (m.unilateral === e.unilateral ? 4 : 0) +
+    (m.position === e.position ? 3 : 0) +
+    (stars.includes(m.id) ? 6 : 0) +
+    (shoeOnly(m) && shoeOnly(e) ? 2 : 0) -
+    m.gear.filter((g) => !e.gear.includes(g)).length * 1.5 -
+    Math.abs(e.level - m.level)
   return eligible(db, o)
     .filter(
       (v) =>
-        v.id !== e.id &&
+        (v.base ?? v.id) !== (e.base ?? e.id) &&
+        !omit.includes(v.base ?? v.id) &&
         !omit.includes(v.id) &&
-        v.primary.some((m) => e.primary.includes(m)) &&
-        isGym(e) === isGym(v),
+        v.level <= e.level &&
+        (!oneSide || v.unilateral) &&
+        isGym(v) === isGym(e) &&
+        isTimed(e) === isTimed(v) &&
+        (!isGym(e) || v.kind === e.kind) &&
+        v.primary.some((m) => e.primary.includes(m)),
     )
-    .sort(
-      (a, b) =>
-        Math.abs(e.level - a.level) - Math.abs(e.level - b.level) || a.gear.length - b.gear.length,
-    )
+    .sort((a, b) => score(b) - score(a))
+}
+export function unavailableAtGym(e: Exercise, p: Prefs) {
+  const gym = currentGym(p)
+  return !!gym && isGym(e) && e.gear.some((g) => !gym.gear.includes(g))
 }
 export function safePlan(plan: Routine, p: Prefs, map = library) {
   return plan.items.filter((i) => {
     const e = map.get(i.ex)
     return (
       !e ||
+      unavailableAtGym(e, p) ||
       p.hidden.includes(e.id) ||
       (!!e.base && p.hidden.includes(e.base)) ||
       e.contacts.some((c) => p.avoid.includes(c)) ||
@@ -496,16 +624,23 @@ export function safePlan(plan: Routine, p: Prefs, map = library) {
 }
 /** Never mutate the source plan. Preserve its hard constraints, training type,
  * primary target and difficulty. A missed swap is explicit and blocks Start. */
-export function adaptPlan(plan: Routine, p: Prefs, map = library, shoesOnly = false) {
+export function adaptPlan(
+  plan: Routine,
+  p: Prefs,
+  map = library,
+  shoesOnly = false,
+  stars: string[] = [],
+) {
   const original = plan.filters ?? {
     ...defaults,
     focus: 'mixed' as const,
     level: 3,
-    gear: gearOf(plan, map),
+    gear: unique([...gearOf(plan, map), ...(currentGym(p)?.gear ?? [])]),
     minutes: Math.min(180, Math.max(1, Math.round(duration(plan, p, map) / 60))),
   }
   const filters: Options = {
     ...original,
+    gymGear: currentGym(p)?.gear,
     avoid: unique([...original.avoid, ...p.avoid, ...(shoesOnly ? noFloor : [])]),
     exclude: unique([...original.exclude, ...p.hidden]),
   }
@@ -523,26 +658,7 @@ export function adaptPlan(plan: Routine, p: Prefs, map = library, shoesOnly = fa
       return it
     }
     if (!reason(e, filters)) return it
-    const score = (m: Exercise) =>
-      (m.kind === e.kind ? 8 : 0) +
-      (m.primary[0] === e.primary[0] ? 5 : 0) +
-      (m.unilateral === e.unilateral ? 2 : 0) +
-      (m.position === e.position ? 1 : 0) -
-      m.gear.length -
-      m.level * 0.25 -
-      m.rarity * 0.15
-    const replacement = pool
-      .filter(
-        (x) =>
-          !taken.has(x.id) &&
-          x.level <= e.level &&
-          (!it.onlySide || x.unilateral) &&
-          isGym(x) === isGym(e) &&
-          isTimed(e) === isTimed(x) &&
-          (!isGym(e) || x.kind === e.kind) &&
-          x.primary.some((m) => e.primary.includes(m)),
-      )
-      .sort((a, b) => score(b) - score(a))[0]
+    const replacement = alternatives(e, filters, pool, [...taken], stars, !!it.onlySide)[0]
     if (!replacement) {
       unresolved.push(e.name)
       return it

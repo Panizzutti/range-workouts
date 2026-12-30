@@ -1,15 +1,11 @@
+import { PRIMARY, SECONDARY, type MuscleFocus } from './focus'
 import { memo, useId } from 'react'
 import { envelope, project, sample, solve, type Joint } from './pose'
 import type { Exercise, Muscle, V } from '../data/types'
 
 const segs: [Joint, Joint, number, number, Muscle[]][] = [
-  [
-    'hip',
-    'chest',
-    0.135,
-    0.19,
-    ['chest', 'lats', 'upper back', 'lower back', 'obliques', 'abs', 'traps'],
-  ],
+  ['hip', 'waist', 0.128, 0.128, ['lower back', 'obliques', 'abs']],
+  ['waist', 'chest', 0.128, 0.164, ['chest', 'lats', 'upper back', 'traps']],
   ['chest', 'head', 0.069, 0.048, ['neck']],
 ]
 for (const s of ['L', 'R'] as const) {
@@ -26,6 +22,7 @@ for (const s of ['L', 'R'] as const) {
 }
 export const Figure = memo(function Figure({
   e,
+  focus = 'both',
   t = 0.94,
   yaw,
   tilt = 10,
@@ -34,6 +31,7 @@ export const Figure = memo(function Figure({
   fixed = false,
 }: {
   e: Exercise
+  focus?: MuscleFocus
   t?: number
   yaw?: number
   tilt?: number
@@ -71,8 +69,17 @@ export const Figure = memo(function Figure({
       dy = y1 - y0
     const d = Math.hypot(dx, dy)
     const target =
-      ms.some((m) => e.primary.includes(m)) && (!e.unilateral || !b.endsWith(mirror ? 'L' : 'R'))
-    const color = target ? 'hi' : b.endsWith('R') ? 'far' : 'light'
+      focus !== 'secondary' &&
+      ms.some((m) => e.primary.includes(m)) &&
+      (!e.unilateral || !b.endsWith(mirror ? 'L' : 'R'))
+    const aux = focus !== 'primary' && ms.some((m) => e.secondary.includes(m))
+    const color = target
+      ? 'hi'
+      : aux
+        ? 'support'
+        : ['thigh', 'knee', 'wrist', 'hand', 'ankle'].includes(b.slice(0, -1)) || a === 'hip'
+          ? 'far'
+          : 'light'
     return {
       z: (z0 + z1) / 2,
       el: (
@@ -89,13 +96,26 @@ export const Figure = memo(function Figure({
     }
   })
   const [hx, hy, hz] = at('head'),
-    [nx, ny] = at('nose')
+    [nx, ny] = at('nose'),
+    [cx, cy] = at('chest')
+  const angle = Math.atan2(hx - cx, cy - hy)
   ordered.push({
     z: hz + 0.03,
     el: (
-      <g key="h">
-        <ellipse cx={hx} cy={hy} rx=".106" ry=".128" fill={'url(#' + uid + 'light)'} />
-        <circle cx={nx} cy={ny} r=".024" fill="#abc2c4" />
+      <g key="h" transform={`translate(${hx},${hy}) rotate(${(angle * 180) / Math.PI})`}>
+        <path
+          d="M0 -.129 C.059 -.129 .1 -.078 .097 -.006 C.094 .069 .051 .117 0 .117 S-.094 .069 -.097 -.006 C-.1 -.078 -.059 -.129 0 -.129"
+          fill={'url(#' + uid + 'face)'}
+          stroke="#718a96"
+          strokeWidth=".002"
+        />
+        <circle
+          cx={-0.54 * ((nx - hx) * Math.cos(angle) + (ny - hy) * Math.sin(angle))}
+          cy=".002"
+          r=".015"
+          fill="#7792a5"
+          opacity={Math.min(1, Math.hypot(nx - hx, ny - hy) * 10)}
+        />
       </g>
     ),
   })
@@ -111,7 +131,9 @@ export const Figure = memo(function Figure({
       aria-hidden="true"
     >
       <defs>
-        {gradient('hi', '#a3ffd5', '#2acb91')}
+        {gradient('hi', PRIMARY, '#20bd82')}
+        {gradient('support', SECONDARY, '#815ad8')}
+        {gradient('face', '#ffffff', '#b9cbd7')}
         {gradient('light', '#f0f7f8', '#718b96')}
         {gradient('far', '#a7b9c3', '#485863')}
       </defs>

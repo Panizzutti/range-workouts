@@ -1,6 +1,7 @@
 import {
   CloudDownload,
   Database,
+  Dumbbell,
   FileDown,
   FileInput,
   FolderOpen,
@@ -18,7 +19,16 @@ import {
 import { useMemo, useState, type ChangeEvent } from 'react'
 import { ping, prepareAudio, say } from '../audio'
 import { strongCSV, toCSV } from '../history'
-import { day, formatDay, validateData, weightUnits, type Data, type Prefs, type Unit } from '../model'
+import {
+  currentGym,
+  day,
+  formatDay,
+  validateData,
+  weightUnits,
+  type Data,
+  type Prefs,
+  type Unit,
+} from '../model'
 import { copyText, readBackup, shareFile, storageLabel, StorageConflict } from '../persistence'
 import { useRange } from '../store'
 import {
@@ -78,6 +88,12 @@ export function Settings() {
         />
       </div>
       <Section name="Training" />
+      <MenuRow
+        title="Gym & weights"
+        icon={Dumbbell}
+        copy={currentGym(p)?.name ?? 'Equipment, progression & set tips'}
+        onClick={() => show({ kind: 'gym' })}
+      />
       <div className="preference">
         <b>Weight unit</b>
         <Segment
@@ -145,24 +161,41 @@ export function Settings() {
       <Contacts value={p.avoid} change={(avoid) => patch({ avoid })} />
       {p.hidden.length > 0 && (
         <>
-          <Section name="Excluded exercises" />
-          {p.hidden.map((id) => {
-            const e = map.get(id)
-            return e ? (
-              <ExerciseRow
-                e={e}
-                key={id}
-                compact
-                action={
-                  <Icon
-                    icon={Undo2}
-                    label={'Include ' + e.name}
-                    onClick={() => patch({ hidden: p.hidden.filter((x) => x !== id) })}
-                  />
-                }
-              />
-            ) : null
-          })}
+          <details className="all-muscles">
+            <summary>Excluded exercises ({p.hidden.length})</summary>
+            {p.hidden.length > 1 && (
+              <button
+                className="text-button"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      'Include all excluded exercises again? Your floor exclusions stay active.',
+                    )
+                  )
+                    patch({ hidden: [] })
+                }}
+              >
+                Include all again
+              </button>
+            )}
+            {p.hidden.map((id) => {
+              const e = map.get(id)
+              return e ? (
+                <ExerciseRow
+                  e={e}
+                  key={id}
+                  compact
+                  action={
+                    <Icon
+                      icon={Undo2}
+                      label={'Include ' + e.name}
+                      onClick={() => patch({ hidden: p.hidden.filter((x) => x !== id) })}
+                    />
+                  }
+                />
+              ) : null
+            })}
+          </details>
         </>
       )}
       <Section name="More" />

@@ -66,6 +66,7 @@ export const choice = z.object({
   minutes: z.number().int().min(1).max(180),
   muscles: z.array(z.enum(muscles)),
   gear: z.array(z.enum(equipment)),
+  gymGear: z.array(z.enum(equipment)).optional(),
   avoid: z.array(z.enum(surfaces)),
   standing: z.boolean(),
   position: z.enum(positions).optional(),
@@ -116,6 +117,7 @@ const step = z.object({
   rest: z.number().min(0).max(900),
   group: text.optional(),
   keepLoad: z.boolean().optional(),
+  loadGym: text.optional(),
   onlySide: z.enum(['left', 'right']).optional(),
   note: text.optional(),
 })
@@ -146,6 +148,7 @@ export const logged = z.object({
 })
 export type Logged = z.infer<typeof logged>
 export const record = z.object({
+  gymId: text.optional(),
   id: text,
   name: text,
   start: date,
@@ -183,6 +186,7 @@ const task = z.object({
 })
 export type Task = z.infer<typeof task>
 export const active = z.object({
+  gymId: text.optional(),
   id: text,
   plan: routine,
   tasks: z.array(task).min(1).max(36000),
@@ -214,7 +218,19 @@ const customExercise = z.object({
   seconds: count.max(600),
 })
 export type Custom = z.infer<typeof customExercise>
-const schedule = z.object({ id: text, date: isoDay, plan: routine })
+const schedule = z.object({
+  id: text,
+  date: isoDay,
+  plan: routine,
+  block: text.optional(),
+  program: text.optional(),
+})
+const gym = z.object({
+  id: text,
+  name: z.string().trim().min(1).max(40),
+  gear: z.array(z.enum(equipment)),
+})
+export type Gym = z.infer<typeof gym>
 export const prefs = z.object({
   unit: z.enum(weightUnits),
   speech: z.boolean(),
@@ -226,10 +242,19 @@ export const prefs = z.object({
   goal: count.max(14),
   avoid: z.array(z.enum(surfaces)),
   hidden: z.array(text),
+  coachDefaults: choice.optional(),
+  gyms: z.array(gym).max(30).optional(),
+  activeGym: text.optional(),
+  progression: z.boolean().optional(),
+  nextSet: z.boolean().optional(),
+  increment: z.enum(['small', 'standard']).optional(),
+
   dark: z.boolean().optional(),
   installedHint: z.boolean().optional(),
 })
 export type Prefs = z.infer<typeof prefs>
+export const currentGym = (p: Prefs) => p.gyms?.find((g) => g.id === p.activeGym)
+export const gymHistory = (d: Data) => d.history.filter((h) => h.gymId === currentGym(d.prefs)?.id)
 export const dataSchema = z.object({
   version: z.literal(1),
   prefs,
@@ -320,12 +345,14 @@ export function lastSet(history: History[], id: string, round?: number) {
 }
 export function toItem(e: Exercise, history: History[] = [], rest = 75): Item {
   const prev = lastSet(history, e.id)
+  const loadGym = prev?.kg ? history.find((h) => h.logs.includes(prev))?.gymId : undefined
   return {
     ex: e.id,
     sets: e.sets ?? 1,
     secs: e.seconds,
     reps: prev?.reps || e.reps || 1,
     kg: prev?.kg || 0,
+    ...(loadGym ? { loadGym } : {}),
     rest: isTimed(e) && !e.sets ? 0 : rest,
   }
 }

@@ -160,6 +160,14 @@ const video = stills
 const done = video ? once(video, 'close') : null
 for (const [idx, e] of list.entries()) {
   const bg = await sharp(lettering(e, idx)).removeAlpha().raw().toBuffer()
+  const legend = await sharp(
+    Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="370" height="52"><rect x="1" y="1" width="368" height="50" rx="25" fill="#121b21" stroke="#304240"/><circle cx="27" cy="26" r="8" fill="#42f5ad"/><circle cx="191" cy="26" r="8" fill="#b39aff"/><g fill="#e1ebe9" font-family="DejaVu Sans" font-size="21" font-weight="600"><text x="46" y="34">Primary</text><text x="209" y="34">Secondary</text></g></svg>',
+    ),
+  )
+    .raw()
+    .toBuffer()
+
   const scene = new T.Scene(),
     coach = createCoach(buf, e)
   scene.add(coach.mesh)
@@ -167,7 +175,7 @@ for (const [idx, e] of list.entries()) {
   const length = e.loop ? 4 : e.kind === 'static' ? 7.2 : e.kind === 'strength' ? 4.8 : 5.4
   const frames = Math.round((e.kind === 'strength' ? 9.6 : e.kind === 'static' ? 8 : 7.5) * fps)
   for (
-    let f = stills ? Math.floor(frames * (e.kind === 'strength' ? 0.25 : 0.45)) : 0;
+    let f = stills ? Math.round(frames * (e.kind === 'strength' ? 0.25 : 0.45)) : 0;
     f < frames;
     f++
   ) {
@@ -210,6 +218,15 @@ for (const [idx, e] of list.entries()) {
         (y * width + 48) * 3,
         (y * width + 48 + Math.round(u * 714)) * 3,
       )
+    if (e.secondary.length) {
+      for (let y = 0; y < 52; y++)
+        for (let x = 0; x < 370; x++) {
+          const k = (y * 370 + x) * 4
+          const alpha = legend[k + 3] / 255
+          const at = ((1051 + y) * width + 392 + x) * 3
+          for (let c = 0; c < 3; c++) frame[at + c] = frame[at + c] * (1 - alpha) + legend[k + c] * alpha
+        }
+    }
     if (stills || f === Math.round(frames * (e.kind === 'strength' ? 0.25 : 0.45))) {
       await sharp(frame, { raw: config })
         .webp({ quality: 90 })

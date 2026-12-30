@@ -39,9 +39,9 @@ export function Account() {
       <Section name="Privacy & offline use" />
       <Message>
         Sync is optional. Enabling it sends your history, notes, measurements, routines, schedule,
-        favorites, custom exercises and preferences to storage managed by ChatGPT Sites for this app.
-        Site administrators may have access. Other visitors cannot see your profile through Range. Only
-        link your own device.
+        favorites, gym profiles, custom exercises and preferences to storage managed by ChatGPT Sites for
+        this app. Site administrators may have access. Other visitors cannot see your profile through
+        Range. Only link your own device.
       </Message>
       <p>
         Training works offline. Sync resumes with Range open and connected after your workout ends. Live

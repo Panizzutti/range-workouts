@@ -19,9 +19,9 @@ import {
   Weight,
   X,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { cueText, ping, prepareAudio, say, silence } from '../audio'
-import { alternatives, baseOptions, eligible } from '../builder'
+import { withGym, baseOptions, eligible } from '../builder'
 import { Coach } from '../coach/Coach'
 import { sideGuide } from '../coach/cues'
 import { equipment, type Exercise } from '../data/types'
@@ -31,6 +31,7 @@ import {
   clock,
   displayWeight,
   labelGear,
+  gymHistory,
   lastSet,
   logTags,
   longTime,
@@ -43,6 +44,7 @@ import {
   type History as RecordData,
   type Task,
 } from '../model'
+import { progression, setTip, stepSize } from '../load'
 import { quickSet } from '../quickSet'
 import {
   addMovement,
@@ -85,14 +87,29 @@ function SetEntry({
   const { d, show } = useRange(),
     item = a.plan.items[t.index],
     unit = d.prefs.unit
-  const prev = lastSet(d.history, e.id, t.round)
-  const last = a.logs.findLast((l) => l.ex === e.id && l.tag !== 'Warm-up')
+  const prev = useMemo(() => lastSet(gymHistory(d), e.id, t.round), [d.history, d.prefs, e.id, t.round])
+  const last = a.logs.findLast((l) => l.index === t.index && l.ex === e.id && l.tag !== 'Warm-up')
   const [quick, typeQuick] = useState('')
   const parsed = quickSet(quick, unit)
-  const [kg, weigh] = useState(last?.kg ?? item.kg)
+  const increased = useMemo(
+    () =>
+      !last && t.round === 1 && t.side !== 'right' ? progression(d, item, e, a.started) : undefined,
+    [d.history, d.prefs, item, e, a.started, last, t.round, t.side],
+  )
+  const tip = setTip(
+    d.prefs,
+    e,
+    a.logs.findLast((l) => l.index === t.index),
+    item,
+  )
+  const [kg, weigh] = useState(last?.kg ?? increased?.next ?? item.kg)
   const [reps, count] = useState(last?.reps || item.reps)
   const [rpe, effort] = useState<number | undefined>()
-  const [tag, mark] = useState<Logged['tag']>('Working')
+  const [tag, setTag] = useState<Logged['tag']>('Working')
+  function mark(next: Logged['tag']) {
+    if (next !== 'Working' && increased && kg === increased.next) weigh(increased.kg)
+    setTag(next)
+  }
   const [note, write] = useState(''),
     [options, toggle] = useState(false)
   return (
@@ -119,11 +136,33 @@ function SetEntry({
           </button>
         )}
       </div>
+      {increased && kg === increased.next && tag === 'Working' && (
+        <div className="load-note">
+          <span>
+            Progression · {displayWeight(increased.kg, unit)} → {displayWeight(kg, unit)} {unit}. Check
+            before lifting.
+          </span>
+          <button className="text-button" onClick={() => weigh(increased.kg)}>
+            Undo
+          </button>
+        </div>
+      )}
+      {tip && tag === 'Working' && (
+        <div className="load-note">
+          <span>{tip.message}</span>
+          {tip.kg !== undefined && (
+            <button className="text-button" onClick={() => weigh(tip.kg!)}>
+              {kg === tip.kg ? '' : 'Use '}
+              {displayWeight(tip.kg, unit)} {unit}
+            </button>
+          )}
+        </div>
+      )}
       <div className="set-fields">
         <Counter
           label={'Weight (' + unit + ')'}
           value={displayWeight(kg, unit)}
-          step={unit === 'kg' ? 2.5 : 5}
+          step={d.prefs.progression || d.prefs.nextSet ? stepSize(d.prefs) : unit === 'kg' ? 2.5 : 5}
           min={0}
           max={1500}
           change={(n) => weigh(asKg(n, unit))}
@@ -145,10 +184,10 @@ function SetEntry({
             disabled={!parsed}
             onClick={() => {
               if (!parsed) return
+              if (parsed.tag) mark(parsed.tag)
               if (parsed.kg !== undefined) weigh(parsed.kg)
               if (parsed.reps !== undefined) count(parsed.reps)
               if (parsed.rpe !== undefined) effort(parsed.rpe)
-              if (parsed.tag) mark(parsed.tag)
               typeQuick('')
             }}
           >
@@ -386,31 +425,32 @@ export function Workout({ session: a }: { session: Active }) {
       gear: [...equipment],
       level: 3,
     }
-    const pool = eligible(db, {
-      ...rules,
-      exclude: unique([...rules.exclude, ...d.prefs.hidden]),
-      avoid: unique([...rules.avoid, ...d.prefs.avoid]),
-    })
+    const pool = eligible(
+      db,
+      withGym(
+        {
+          ...rules,
+          exclude: unique([...rules.exclude, ...d.prefs.hidden]),
+          avoid: unique([...rules.avoid, ...d.prefs.avoid]),
+        },
+        d.prefs,
+      ),
+    )
     if (append) {
       show({
         kind: 'picker',
         allowed: pool.map((e) => e.id),
         onPick: (n) => {
-          setA((s) => addMovement(s, toItem(n, d.history, d.prefs.rest), d.prefs, map))
+          setA((s) => addMovement(s, toItem(n, gymHistory(d), d.prefs.rest), d.prefs, map))
           toast(n.name + ' added at the end')
         },
       })
       return
     }
-    const matches = alternatives(
-      e,
-      rules,
-      pool,
-      a.plan.items.map((i) => i.ex),
-    )
     show({
-      kind: 'picker',
-      allowed: (matches.length ? matches : pool.filter((x) => x.id !== e.id)).map((x) => x.id),
+      kind: 'swap',
+      plan: a.plan,
+      index: t.index,
       onPick: (n) => setA((s) => swapRemaining(s, t.index, n, d.prefs, map)),
     })
   }
@@ -542,7 +582,7 @@ export function Workout({ session: a }: { session: Active }) {
           </div>
           {manual ? (
             <SetEntry
-              key={a.pos}
+              key={a.pos + '-' + e.id}
               a={a}
               t={t}
               e={e}

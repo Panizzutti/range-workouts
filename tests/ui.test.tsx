@@ -718,3 +718,220 @@ test('a linked phone uploads saved offline edits on reconnect and stops after un
     localStorage.removeItem('range-cloud-v1')
   }
 })
+
+test('pinned Coach preferences and disliked families persist after relaunch', async () => {
+  open()
+  click(text('Build with AI'))
+  input(
+    screen.getByPlaceholderText(/15 min hips/),
+    '12 min rare standing stretches, dirty floor, I hate lunges',
+  )
+  click(button('Build workout'))
+  click(text(/Always avoid ·/))
+  assert.ok(dialog().getAllByRole('switch').length > 1)
+  click(dialog().getByRole('button', { name: /Always avoid .* exercises/ }))
+  click(text('Remember preferences'))
+  await pendingWrites()
+  const d = await readData()
+  assert.ok(d.prefs.hidden.includes('gym-reverse-lunge'))
+  assert.equal(d.prefs.coachDefaults?.minutes, 12)
+  cleanup()
+  history.replaceState(null, '', '/#coach')
+  render(<Application initial={d} />)
+  assert.ok(screen.getByText('Update defaults'))
+  assert.equal(screen.getByRole('switch', { name: /Dirty floor/ }).getAttribute('aria-checked'), 'true')
+  click(text('Forget saved defaults'))
+  await pendingWrites()
+  const next = await readData()
+  assert.equal(next.prefs.coachDefaults, undefined)
+  assert.ok(next.prefs.hidden.includes('gym-reverse-lunge'))
+})
+test('swaps in a session are ranked, pause the timer and can permanently exclude the original', async () => {
+  const d = blank()
+  d.prefs.speech = false
+  d.prefs.sounds = false
+  const e = library.get('up-side-bend')!
+  d.session = begin({ id: uid(), name: 'Test', items: [toItem(e)] }, d.prefs)
+  render(<Application initial={d} />)
+  click(text('Swap exercise'))
+  assert.ok(dialog().getByText(/Best fit/))
+  click(dialog().getByRole('switch', { name: /Avoid this exercise/ }))
+  click(dialog().getAllByLabelText(/^Use /)[0])
+  assert.ok(text('Resume'))
+  await pendingWrites()
+  const next = await readData()
+  assert.ok(next.prefs.hidden.includes(e.id))
+  const x = library.get(next.session!.plan.items[0].ex)!
+  assert.notEqual(x.id, e.id)
+  assert.ok(x.primary.some((m) => e.primary.includes(m)))
+  assert.equal(next.session!.logs.length, 0)
+})
+test('gym setup is manual, prior weights and next set tips opt in separately', async () => {
+  open()
+  click(button('Settings'))
+  click(text('Gym & weights'))
+  const progression = dialog().getByRole('switch', { name: /Automatic progression/ })
+  assert.equal(progression.getAttribute('aria-checked'), 'false')
+  click(progression)
+  assert.equal(
+    dialog()
+      .getByRole('switch', { name: /Next set tips/ })
+      .getAttribute('aria-checked'),
+    'false',
+  )
+  click(text('Add gym'))
+  input(dialog().getByLabelText('Gym name'), 'Small gym')
+  click(dialog().getByText('Dumbbells'))
+  click(dialog().getByText('Bench'))
+  click(dialog().getByText('Save & use gym'))
+  await pendingWrites()
+  const p = (await readData()).prefs
+  assert.equal(p.gyms![0].id, p.activeGym)
+  assert.deepEqual(p.gyms![0].gear, ['dumbbells', 'bench'])
+  assert.equal(p.progression, true)
+  assert.ok(!p.nextSet)
+})
+test('history can filter gyms and correct a forgotten gym switch without changing active equipment', async () => {
+  const d = blank()
+  const e = library.get('gym-bench-press')!
+  d.prefs.gyms = [
+    { id: 'a', name: 'Home', gear: [] },
+    { id: 'b', name: 'Office', gear: ['bench'] },
+  ]
+  d.prefs.activeGym = 'a'
+  d.history = ['a', 'b'].map((gymId) => ({
+    id: uid(),
+    name: 'Session ' + gymId,
+    gymId,
+    seconds: 120,
+    note: '',
+    start: Date.now() - 4000,
+    source: 'session',
+    plan: { name: 'Push', items: [toItem(e)], id: uid() },
+    logs: [{ kg: 45, reps: 5, secs: 0, round: 1, index: 0, side: 'both', ex: e.id, tag: 'Working' }],
+  }))
+  history.replaceState(null, '', '/#progress')
+  render(<Application initial={d} />)
+  click(text('All history'))
+  input(dialog().getByLabelText('Filter by gym'), 'a')
+  assert.equal(dialog().queryByText('Session b'), null)
+  click(dialog().getByText('Session a'))
+  click(dialog().getByText('Edit'))
+  input(dialog().getByLabelText('Session gym'), 'b')
+  click(dialog().getByText('Save changes'))
+  click(dialog().getByLabelText('Back'))
+  assert.ok(dialog().getByText('No sessions found'))
+  input(dialog().getByLabelText('Filter by gym'), 'b')
+  assert.ok(dialog().getByText('Session a'))
+  assert.ok(dialog().getByText('Session b'))
+  await pendingWrites()
+  const changed = await readData()
+  assert.equal(changed.prefs.activeGym, 'a')
+  assert.ok(changed.history.every((h) => h.gymId === 'b' && h.logs[0].kg === 45))
+})
+test('scheduling a four-week PPL block preserves existing entries and stops duplicates', async () => {
+  history.replaceState(null, '', '/#programs')
+  open()
+  click(dialog().getByRole('button', { name: 'Push / pull / legs · 3 days' }))
+  click(dialog().getByText('Schedule 12 sessions'))
+  await pendingWrites()
+  const d = await readData()
+  assert.equal(d.schedule.length, 12)
+  cleanup()
+  history.replaceState(null, '', '/#programs')
+  render(<Application initial={d} />)
+  click(dialog().getByRole('button', { name: 'Push / pull / legs · 3 days' }))
+  assert.ok(dialog().getByText(/Already scheduled on/))
+  assert.ok(dialog().getByText('Schedule 12 sessions').hasAttribute('disabled'))
+})
+test('the 3D focus control and guide muscle map share state', async () => {
+  const e = library.get('gym-goblet-squat')!
+  history.replaceState(null, '', '/#exercise=' + e.id)
+  open()
+  const focus = dialog().getByLabelText('Highlighted muscles') as HTMLSelectElement
+  input(focus, 'secondary')
+  click(dialog().getByText('Muscles'))
+  const secondary = dialog().getByRole('button', { name: /^Secondary / })
+  assert.equal(secondary.getAttribute('aria-pressed'), 'true')
+  click(secondary)
+  assert.equal(focus.value, 'both')
+  click(dialog().getByRole('button', { name: /^Primary / }))
+  assert.equal(focus.value, 'primary')
+})
+test('one-time review stays local and muscle trends support role selection', async () => {
+  const d = blank()
+  const e = library.get('gym-bench-press')!
+  d.history = [
+    {
+      id: uid(),
+      name: 'Day',
+      seconds: 120,
+      note: 'personal data',
+      start: Date.now() - 4000,
+      source: 'session',
+      plan: { name: 'Push', items: [toItem(e)], id: uid() },
+      logs: [{ kg: 45, reps: 5, secs: 0, round: 1, index: 0, side: 'both', ex: e.id, tag: 'Working' }],
+    },
+  ]
+  history.replaceState(null, '', '/#progress')
+  const original = globalThis.fetch
+  let requests = 0
+  globalThis.fetch = async () => {
+    requests++
+    throw Error('offline')
+  }
+  try {
+    render(<Application initial={d} />)
+    click(text('Training review'))
+    assert.equal(dialog().queryByText('What stands out'), null)
+    click(dialog().getByText('Analyze my history once'))
+    assert.ok(dialog().getByText('What stands out'))
+    click(dialog().getByText('Clear this review'))
+    assert.equal(dialog().queryByText('What stands out'), null)
+    click(dialog().getByLabelText('Back'))
+    input(screen.getByLabelText('Select muscle'), e.secondary[0])
+    click(button('Secondary'))
+    assert.ok(text(/225 kg volume/))
+    assert.equal(requests, 0)
+  } finally {
+    globalThis.fetch = original
+  }
+})
+test('a recommended load can be undone and a subsequent swap clears the prior weight field', async () => {
+  const d = blank()
+  d.prefs.progression = true
+  d.prefs.speech = false
+  d.prefs.sounds = false
+  const e = library.get('gym-bench-press')!
+  const item = { ...toItem(e), kg: 50, reps: 8, sets: 2 }
+  const plan = { name: 'Bench', items: [item], id: uid() }
+  d.history = [3, 7].map((n) => ({
+    id: uid(),
+    start: Date.now() - n * 86400000,
+    plan,
+    name: 'Bench',
+    seconds: 120,
+    source: 'session',
+    note: '',
+    logs: [1, 2].map((round) => ({
+      kg: 50,
+      reps: 8,
+      tag: 'Working',
+      rpe: 7,
+      secs: 0,
+      round,
+      index: 0,
+      side: 'both',
+      ex: e.id,
+    })),
+  }))
+  d.session = begin(plan, d.prefs)
+  render(<Application initial={d} />)
+  assert.ok(text(/Log set · 51.25 kg/))
+  click(text('Undo'))
+  assert.ok(text(/Log set · 50 kg/))
+  click(text('Swap exercise'))
+  click(dialog().getAllByLabelText(/^Use /)[0])
+  assert.ok(text(/Log set ×/))
+  assert.equal(screen.queryByText(/Log set · 50 kg/), null)
+})

@@ -243,8 +243,13 @@ export function parseRoutine(
     warnings,
   }
 }
-export function candidateList(o: Options, db: Exercise[], history: History[] = []) {
-  return rank(eligible(db, o), o, history)
+export function candidateList(
+  o: Options,
+  db: Exercise[],
+  history: History[] = [],
+  stars: string[] = [],
+) {
+  return rank(eligible(db, o), o, history, Math.random, stars)
     .slice(0, 84)
     .map((e) => ({
       id: e.id,

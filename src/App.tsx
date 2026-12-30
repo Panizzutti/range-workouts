@@ -22,9 +22,14 @@ import { About, Backups, ImportStrong, Settings, handleText } from './components
 import { Routines, Schedule, Today } from './components/Today'
 import { AIImport, Trainer } from './components/Trainer'
 import { Success, Workout } from './components/Workout'
-import { isGym, library } from './data/catalog'
+import { startingItem } from './load'
+import { library } from './data/catalog'
 import { streak } from './history'
-import { day, lastSet, toggle, withCustom, type Data, type Routine } from './model'
+import { Insights } from './components/Insights'
+import { Programs } from './components/Programs'
+import { GymSettings } from './components/Gym'
+import { Swap } from './components/Swap'
+import { day, gymHistory, toggle, withCustom, type Data, type Routine } from './model'
 import { useOffline } from './offline'
 import { StorageConflict, rawSnapshot, readBackup, readData, shareFile, writeData } from './persistence'
 import { begin, pause } from './session'
@@ -33,6 +38,14 @@ import { AppContext, type Page, type RangeContext, type View } from './store'
 
 function Overlay({ v }: { v: View }) {
   switch (v.kind) {
+    case 'insights':
+      return <Insights />
+    case 'programs':
+      return <Programs />
+    case 'gym':
+      return <GymSettings />
+    case 'swap':
+      return <Swap {...v} />
     case 'account':
       return <Account />
     case 'exercise':
@@ -122,6 +135,12 @@ export function Application({ initial }: { initial: Data }) {
   useEffect(() => {
     function receive() {
       if (d.session) return
+      if (location.hash === '#programs' || location.hash === '#gym' || location.hash === '#insights') {
+        const kind = location.hash.slice(1) as 'programs' | 'gym' | 'insights'
+        history.replaceState(null, '', location.pathname)
+        stack([{ kind }])
+        return
+      }
       if (location.hash === '#account') {
         history.replaceState(null, '', location.pathname)
         stack([{ kind: 'settings' }, { kind: 'account' }])
@@ -253,13 +272,11 @@ export function Application({ initial }: { initial: Data }) {
     const conflicts = safePlan(plan, d.prefs, map)
     if (conflicts.length) {
       if (views.at(-1)?.kind !== 'plan') show({ kind: 'plan', plan })
-      toast('Check the highlighted exercises against your exclusions')
+      toast('Review the highlighted exercises and available equipment')
       return
     }
-    const items = plan.items.map((x) => {
-      const last = lastSet(d.history, x.ex)
-      return !x.keepLoad && !x.kg && last && isGym(map.get(x.ex)!) ? { ...x, kg: last.kg } : x
-    })
+    const previous = gymHistory(d)
+    const items = plan.items.map((x) => startingItem(d, x, map.get(x.ex)!, previous))
     prepareAudio(d.prefs)
     const session = begin({ ...plan, items }, d.prefs, map)
     clear()

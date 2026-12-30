@@ -27,6 +27,7 @@ import { equipment } from '../data/types'
 import { plateLoad, records, streak, summary } from '../history'
 import {
   addDays,
+  gymHistory,
   asDate,
   asKg,
   day,
@@ -61,17 +62,20 @@ import {
   Sheet,
   SideChoice,
 } from './Common'
+import { MuscleTrends } from './Insights'
 import { MuscleMap } from './Muscles'
 import { Trend as MeasurementTrend } from './Trends'
 
 function LogRow({ h }: { h: History }) {
   const { show, map, d } = useRange()
+  const gym = d.prefs.gyms?.find((g) => g.id === h.gymId)
   return (
     <MenuRow
       title={h.name}
       copy={
         formatDay(h.start, true) +
         ' · ' +
+        (gym ? gym.name + ' · ' : '') +
         longTime(h.seconds) +
         ' · ' +
         new Set(h.logs.map((l) => l.ex)).size +
@@ -227,6 +231,14 @@ export function Progress() {
               </Empty>
             </div>
           )}
+          <section className="panel review-row">
+            <MenuRow
+              icon={ChartNoAxesCombined}
+              title="Training review"
+              copy="Compare four weeks and get a suggestion"
+              onClick={() => show({ kind: 'insights' })}
+            />
+          </section>
           <section className="panel progress-card">
             <div className="topline">
               <h2>Mobility tests</h2>
@@ -315,17 +327,7 @@ export function Progress() {
               <i />
               <span>More</span>
             </div>
-            {selected ? (
-              <MenuRow
-                title={title(selected)}
-                copy={(stats.muscles[selected] ?? 0) + ' completed sets and holds'}
-                onClick={() => go('explore', { muscles: [selected] })}
-              />
-            ) : (
-              <p className="caption">
-                Tap a muscle to see the number of completed sets and holds that target it.
-              </p>
-            )}
+            <MuscleTrends muscle={selected} select={select} data={data} />
             {(stats.left > 0 || stats.right > 0) && (
               <>
                 <h3>Time by side</h3>
@@ -366,10 +368,17 @@ export function HistoryView() {
   const [q, setQ] = useState(''),
     [month, select] = useState(() => new Date()),
     [when, choose] = useState('')
+  const [gymId, filterGym] = useState('')
+  const gyms = d.prefs.gyms ?? []
+  const sessions = !gymId
+    ? d.history
+    : d.history.filter((h) =>
+        gymId === 'unassigned' ? !gyms.some((g) => g.id === h.gymId) : h.gymId === gymId,
+      )
   const m = new Date(month.getFullYear(), month.getMonth(), 1),
     end = new Date(m.getFullYear(), m.getMonth() + 1, 0)
   const days = [...Array(end.getDate())].map((_, i) => day(addDays(m, i)))
-  const data = d.history.filter(
+  const data = sessions.filter(
     (h) =>
       (!when || day(h.start) === when) &&
       (!q ||
@@ -382,13 +391,33 @@ export function HistoryView() {
     choose('')
     select(new Date(month.getFullYear(), month.getMonth() + n, 1))
   }
-  const active = new Set(d.history.map((h) => day(h.start)))
+  const active = new Set(sessions.map((h) => day(h.start)))
   return (
     <Sheet
       title="History"
       back
       action={<Icon icon={Plus} label="Log past workout" onClick={() => show({ kind: 'past' })} />}
     >
+      {gyms.length > 0 && (
+        <label className="field">
+          <span>Filter by gym</span>
+          <select
+            value={gymId}
+            onChange={(ev) => {
+              filterGym(ev.target.value)
+              choose('')
+            }}
+          >
+            <option value="">All sessions</option>
+            {gyms.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+            <option value="unassigned">No current profile</option>
+          </select>
+        </label>
+      )}
       <div className="calendar panel">
         <div className="topline">
           <Icon icon={ChevronLeft} label="Previous month" onClick={() => shift(-1)} />
@@ -440,6 +469,8 @@ export function RecordView({ initial }: { initial: History }) {
     [editing, edit] = useState(false),
     [draft, setDraft] = useState(h)
   const working = editing ? draft : h
+  const gyms = d.prefs.gyms ?? []
+  const gym = gyms.find((g) => g.id === working.gymId)
   const patch = (delta: Partial<History>) => setDraft((p) => ({ ...p, ...delta }))
   const adjust = (index: number, delta: Partial<Logged>) =>
     patch({ logs: draft.logs.map((l, i) => (i === index ? { ...l, ...delta } : l)) })
@@ -516,6 +547,23 @@ export function RecordView({ initial }: { initial: History }) {
               }}
             />
           </label>
+          {(gyms.length > 0 || working.gymId) && (
+            <label className="field">
+              <span>Session gym</span>
+              <select
+                value={working.gymId ?? ''}
+                onChange={(ev) => patch({ gymId: ev.target.value || undefined })}
+              >
+                <option value="">No gym selected</option>
+                {working.gymId && !gym && <option value={working.gymId}>Removed profile</option>}
+                {gyms.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <Counter
             label="Duration"
             unit="min"
@@ -529,6 +577,7 @@ export function RecordView({ initial }: { initial: History }) {
           <h2 className="big-heading">{h.name}</h2>
           <p>
             {formatDay(h.start, true)} · {longTime(h.seconds)}
+            {gym ? ' · ' + gym.name : ''}
             {h.source === 'strong' ? ' · Strong import' : ''}
           </p>
         </>
@@ -804,7 +853,7 @@ export function Past() {
       toast('Maximum of 120 exercises per workout')
       return
     }
-    update((s) => ({ ...s, items: [...s.items, toItem(e, d.history, d.prefs.rest)] }))
+    update((s) => ({ ...s, items: [...s.items, toItem(e, gymHistory(d), d.prefs.rest)] }))
   }
   const patch = (i: number, part: Partial<Item>) =>
     update((v) => ({ ...v, items: v.items.map((x, k) => (k === i ? { ...x, ...part } : x)) }))
@@ -859,6 +908,7 @@ export function Past() {
       start,
       seconds: time ? time * 60 : Math.min(604800, duration(draft, d.prefs, map)),
       source: 'quick',
+      gymId: d.prefs.activeGym,
       note: '',
       plan: draft,
       logs: tasks.map((t) => {

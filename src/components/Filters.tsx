@@ -14,6 +14,7 @@ import {
 } from '../data/types'
 import {
   defaults,
+  currentGym,
   labelGear,
   levelLabel,
   noFloor,
@@ -143,6 +144,7 @@ export function Filters({
       level: coach ? 1 : 3,
       gear: coach ? [] : [...equipment],
       avoid: d.prefs.avoid,
+      gymGear: currentGym(d.prefs)?.gear,
       exclude: d.prefs.hidden,
     })
     setPos(undefined)
@@ -337,6 +339,11 @@ export function Filters({
             separately.
           </p>
         </section>
+        {currentGym(d.prefs) && o.focus !== 'stretch' && (
+          <Message>
+            Gym exercises also need to fit {currentGym(d.prefs)!.name}. Switch gyms in Settings.
+          </Message>
+        )}
         <Equipment value={o.gear} change={(gear) => patch({ gear })} />
         <section>
           <details className="all-muscles">

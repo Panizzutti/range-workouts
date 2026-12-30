@@ -1,14 +1,6 @@
+import { studioFinish, updateLights } from './lighting'
 import { curledHand, grips, gripMatrix } from './grasp'
-import {
-  Matrix4,
-  Vector3,
-  Color,
-  BufferGeometry,
-  BufferAttribute,
-  Mesh,
-  MeshStandardMaterial,
-  DoubleSide,
-} from 'three'
+import { Matrix4, Vector3, Color, BufferGeometry, DynamicDrawUsage, BufferAttribute, Mesh } from 'three'
 import {
   plus,
   scale,
@@ -25,9 +17,10 @@ import {
   resolve,
   solve,
   type Joints,
-  type Joint,
 } from './pose'
-import type { Exercise, Muscle, Pose, V } from '../data/types'
+import { PRIMARY, SECONDARY, type MuscleFocus } from './focus'
+import { muscles } from '../data/types'
+import type { Exercise, Pose, V } from '../data/types'
 
 type Bind = [V, V, V, number?, number?]
 function transform([anchor, end, side, width = 1, scaleLength]: Bind) {
@@ -118,91 +111,105 @@ function neutral(rest: V[]) {
   return bones.map((b) => transform(b).invert())
 }
 
-// The mesh is a clothed figure. Regions are derived from neutral bone-local
-// coordinates so highlights deform with the athlete through the whole clip.
-function region(bone: number, x: number, y: number, z: number, part: number): Muscle | undefined {
-  const a = Math.abs(x)
-  if (part === 2) return
-  if (part === 1) return y < 0.627 ? 'neck' : undefined
-  if (part === 3) return 'hands'
-  switch (bone > 10 ? bone - 6 : bone) {
-    case 5:
-      return y > 0.46 ? 'shoulders' : z > 0.017 ? 'biceps' : 'triceps'
-    case 6:
-      return 'forearms'
-    case 7:
-      return 'hands'
-    case 8: {
-      const center = 0.112 + (0.045 - y) * 0.114
-      if (z < -0.013 && y > -0.085) return 'glutes'
-      if (a < center - 0.042 && y > -0.28) return 'adductors'
-      if (a > center + 0.045 && y > -0.16) return 'abductors'
-      if (y > -0.065 && z > 0.025) return 'hip flexors'
-      return z < 0.022 ? 'hamstrings' : 'quads'
+// Pigments and muscle IDs are baked into the rest mesh. Panel edges have
+// coincident vertices for crisp borders even at high magnification.
+const finish = [
+  0x253341, // charcoal undersuit
+  0xe9f0f3, // pearl
+  0xabbcc6, // brushed alloy
+  0x94a9b5, // glove
+  0x667783, // collar
+  0x6bb2b4, // trim
+  0x19232b, // inset
+  0x758693, // slate
+  0x42525e, // deep slate
+  0x8c9fae, // backing
+]
+const seams = new WeakMap<ArrayBuffer, { indices: Uint32Array; copies: Uint32Array }>()
+// Weld normals across the UV-like splits in the surface. Keep colored
+// vertices split for drawing. Build the correspondence once per asset.
+function welded(buf: ArrayBuffer, n: number, triangles: Uint16Array) {
+  const cache = seams.get(buf)
+  if (cache) return cache
+  const dv = new DataView(buf)
+  const seen = new Map<number, number>()
+  const copies: number[] = []
+  const mapped = new Set<number>()
+  const table = Uint16Array.from({ length: n }, (_, i) => {
+    const offset = 128 + i * 16
+    mapped.add(dv.getUint8(offset + 15))
+    const key = dv.getUint16(offset, true) * 4294967296 + dv.getUint32(offset + 2, true)
+    const found = seen.get(key)
+    if (found !== undefined) {
+      copies.push(i * 3, found * 3)
+      return found
     }
-    case 9:
-      return z < 0.013 ? 'calves' : 'shins'
-    case 10:
-      return 'feet'
-    case 3:
-      return 'neck'
-    case 4:
-      return
+    seen.set(key, i)
+    return i
+  })
+  // During an update an old cached suit may lack region IDs. Prefer
+  // the labeled SVG fallback over displaying a misleading unlit pose.
+  if (!muscles.every((_, i) => mapped.has(i + 1))) throw Error('Coach panels unavailable')
+  const result = {
+    indices: Uint32Array.from(triangles, (i) => table[i] * 3),
+    copies: Uint32Array.from(copies),
   }
-  if (y > 0.555 && a < 0.063) return 'neck'
-  if (y > 0.436 && a > 0.129) return 'shoulders'
-  if (y > 0.485 && z < 0.053) return 'traps'
-  if (y < 0.109) {
-    if (a > 0.136) return 'abductors'
-    if (z < 0.009) return 'glutes'
-    if (a > 0.064) return 'hip flexors'
-    return y > 0.079 ? 'abs' : undefined
-  }
-  if (z < 0.014) {
-    if (a > 0.074 && y > 0.258) return 'lats'
-    if (y > 0.387) return 'upper back'
-    return 'lower back'
-  }
-  if (y > 0.348) return 'chest'
-  if (a > 0.079) return 'obliques'
-  return 'abs'
+  seams.set(buf, result)
+  return result
 }
-function shade(bone: number, y: number, z: number, part: number) {
-  if (part === 1 && y > 0.753 + z * 0.37 && z < 0.114) return 0x33404a
-  if (part === 1 || part === 3) return 0xb9c6cc
-  if (part === 2) return 0x53616b
-  const i = bone > 10 ? bone - 6 : bone
-  if (i === 10) return y < -0.808 ? 0x566570 : 0xc2d0d5
-  if (i === 9 && y < -0.662 && y > -0.687) return 0x95afb0
-  if (i === 5 || i === 6) return y > 0.422 && i === 5 ? 0x8497a4 : 0xaebcc3
-  if (i === 8 || i === 9 || y < 0.115) return 0x536270
-  return 0x96a6b0
-}
-// Smooth adjacent colors in the neutral mesh once. No material swaps,
-// texture downloads or per-frame CPU painting during playback.
-function soften(colors: Float32Array, triangles: Uint16Array) {
-  const sum = new Float32Array(colors.length)
-  const count = new Uint16Array(colors.length / 3)
-  for (let i = 0; i < triangles.length; i += 3) {
-    for (let k = 0; k < 3; k++) {
-      const a = triangles[i + k],
-        b = triangles[i + ((k + 1) % 3)]
-      count[a]++
-      count[b]++
-      for (let c = 0; c < 3; c++) {
-        sum[a * 3 + c] += colors[b * 3 + c]
-        sum[b * 3 + c] += colors[a * 3 + c]
-      }
-    }
+// Accumulate area-weighted normals directly into the dynamic buffer. The
+// three vertices in each face already reference their shared seam offsets.
+function smoothNormals(
+  position: Float32Array,
+  normal: Float32Array,
+  indices: Uint32Array,
+  copies: Uint32Array,
+) {
+  normal.fill(0)
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i],
+      b = indices[i + 1],
+      c = indices[i + 2]
+    const abx = position[a] - position[b],
+      aby = position[a + 1] - position[b + 1],
+      abz = position[a + 2] - position[b + 2]
+    const cbx = position[c] - position[b],
+      cby = position[c + 1] - position[b + 1],
+      cbz = position[c + 2] - position[b + 2]
+    const x = cby * abz - cbz * aby,
+      y = cbz * abx - cbx * abz,
+      z = cbx * aby - cby * abx
+    normal[a] += x
+    normal[a + 1] += y
+    normal[a + 2] += z
+    normal[b] += x
+    normal[b + 1] += y
+    normal[b + 2] += z
+    normal[c] += x
+    normal[c + 1] += y
+    normal[c + 2] += z
   }
-  for (let j = 0; j < count.length; j++)
-    if (count[j])
-      for (let c = 0; c < 3; c++) {
-        const k = j * 3 + c
-        colors[k] = colors[k] * 0.33 + (sum[k] * 0.67) / count[j]
-      }
-  return colors
+  for (let i = 0; i < normal.length; i += 3) {
+    const x = normal[i],
+      y = normal[i + 1],
+      z = normal[i + 2]
+    const lengthSq = x * x + y * y + z * z
+    if (lengthSq > 0) {
+      const inv = 1 / Math.sqrt(lengthSq)
+      normal[i] = x * inv
+      normal[i + 1] = y * inv
+      normal[i + 2] = z * inv
+    } else normal[i + 1] = 1
+  }
+  for (let i = 0; i < copies.length; i += 2) {
+    const a = copies[i],
+      b = copies[i + 1]
+    normal[a] = normal[b]
+    normal[a + 1] = normal[b + 1]
+    normal[a + 2] = normal[b + 2]
+  }
 }
+
 export function createCoach(buf: ArrayBuffer, e: Exercise) {
   const dv = new DataView(buf),
     n = dv.getUint32(0, true),
@@ -217,31 +224,34 @@ export function createCoach(buf: ArrayBuffer, e: Exercise) {
     raw = new Uint8Array(buf, 128, n * 16)
   const pos = new Float32Array(n * 3),
     out = pos.slice(),
-    colors = pos.slice(),
-    color = new Color()
-  const reversed = e.unilateral ? pos.slice() : colors
-  const highlight = new Color(0x4bfab1),
-    secondary = new Color(0x379f8b)
-  for (let i = 0; i < n; i++) {
-    const k = i * 16,
-      l = i * 3
-    const x = (pos[l] = dv.getInt16(128 + k, true) / 10000)
-    const y = (pos[l + 1] = dv.getInt16(130 + k, true) / 10000)
-    const z = (pos[l + 2] = dv.getInt16(132 + k, true) / 10000)
-    const b = raw[k + 6],
-      part = raw[k + 14]
-    const m = region(b, x, y, z, part)
-    const primary = m && e.primary.includes(m)
-    const base = shade(b, y, z, part)
-    color.setHex(base)
-    if (primary) color.lerp(highlight, e.unilateral && x < -0.005 ? 0.12 : 1)
-    else if (m && e.secondary.includes(m)) color.copy(secondary)
-    color.toArray(colors, l)
-    if (e.unilateral) {
-      if (primary) color.setHex(base).lerp(highlight, x > 0.005 ? 0.12 : 1)
-      color.toArray(reversed, l)
+    colors = pos.slice()
+  const palette = finish.map((v) => new Color(v))
+  const highlight = new Color(PRIMARY),
+    secondary = new Color(SECONDARY)
+  for (let i = 0; i < n; i++)
+    for (let axis = 0; axis < 3; axis++)
+      pos[i * 3 + axis] = dv.getInt16(128 + i * 16 + 2 * axis, true) / 10000
+  let lastMirror: boolean | undefined, lastFocus: MuscleFocus | undefined
+  function tint(mirror: boolean, focus: MuscleFocus) {
+    if (lastMirror === mirror && lastFocus === focus) return
+    for (let i = 0; i < n; i++) {
+      const m = muscles[raw[i * 16 + 15] - 1]
+      const side = !e.unilateral || (mirror ? -pos[i * 3] : pos[i * 3]) >= -0.002
+      const primary = m && side && e.primary.includes(m)
+      const auxiliary = m && e.secondary.includes(m)
+      const color =
+        primary && focus !== 'secondary'
+          ? highlight
+          : auxiliary && focus !== 'primary'
+            ? secondary
+            : palette[raw[i * 16 + 14]]
+      color.toArray(colors, 3 * i)
     }
+    lastMirror = mirror
+    lastFocus = focus
+    shades.needsUpdate = true
   }
+
   const hands = grips(e)
   const grasped = hands.some((g) => g !== 'open')
   const handVertices: { index: number; side: number; x: number; y: number; z: number; w: number }[] = []
@@ -254,24 +264,22 @@ export function createCoach(buf: ArrayBuffer, e: Exercise) {
       if (w > 0) handVertices.push({ index: l, side: pos[l] > 0 ? 0 : 1, x, y, z, w })
     }
   const geometry = new BufferGeometry()
-  const attribute = new BufferAttribute(out, 3)
+  const attribute = new BufferAttribute(out, 3).setUsage(DynamicDrawUsage)
+  const normals = pos.slice()
+  const normalAttribute = new BufferAttribute(normals, 3).setUsage(DynamicDrawUsage)
+  geometry.setAttribute('normal', normalAttribute)
   geometry.setAttribute('position', attribute)
   const triangles = new Uint16Array(buf, 128 + n * 16, faces * 3)
-  const shades = new BufferAttribute(soften(colors, triangles), 3)
-  if (e.unilateral) soften(reversed, triangles)
+  const shades = new BufferAttribute(colors, 3)
+  const smooth = welded(buf, n, triangles)
+  tint(false, 'both')
   geometry.setAttribute('color', shades)
   geometry.setIndex(new BufferAttribute(triangles, 1))
-  const mesh = new Mesh(
-    geometry,
-    new MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.1, side: DoubleSide }),
-  )
+  const { material, centers } = studioFinish()
+  const mesh = new Mesh(geometry, material)
   mesh.frustumCulled = false
-  function pose(p: Pose, mirror = false) {
-    const tint = mirror ? reversed : colors
-    if (shades.array !== tint) {
-      shades.array = tint
-      shades.needsUpdate = true
-    }
+  function pose(p: Pose, mirror = false, focus: MuscleFocus = 'both') {
+    tint(mirror, focus)
     const f = resolve(p),
       joints = solve(f)
     const ms = localAxes(f, joints).map((mat, i) => mat.multiply(bind[i]).elements)
@@ -309,7 +317,9 @@ export function createCoach(buf: ArrayBuffer, e: Exercise) {
       }
     }
     attribute.needsUpdate = true
-    geometry.computeVertexNormals()
+    smoothNormals(out, normals, smooth.indices, smooth.copies)
+    normalAttribute.needsUpdate = true
+    updateLights(centers, joints)
     return joints
   }
   return { mesh, pose }

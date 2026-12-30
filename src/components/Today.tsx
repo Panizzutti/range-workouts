@@ -2,6 +2,7 @@ import {
   Bookmark,
   CalendarDays,
   CalendarPlus,
+  CalendarRange,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -120,6 +121,7 @@ export function Today() {
   const secondary = unique(plan.items.flatMap((x) => map.get(x.ex)!.secondary)).filter(
     (m) => !highlighted.includes(m),
   )
+  const [role, selectRole] = useState<'both' | 'primary' | 'secondary'>('both')
   const [body, setBody] = useState<Muscle | undefined>()
   const saved = d.saved.some((p) => p.id === plan.id)
   const other = [
@@ -165,6 +167,7 @@ export function Today() {
         value={date}
         onChange={(v) => {
           setDate(v)
+          selectRole('both')
           setBody(undefined)
         }}
       />
@@ -224,14 +227,22 @@ export function Today() {
             <h2>Muscle focus</h2>
             <button
               className="text-button"
-              onClick={() => go('explore', { muscles: body ? [body] : highlighted })}
+              onClick={() =>
+                go('explore', {
+                  muscles: body
+                    ? [body]
+                    : role === 'secondary' && secondary.length
+                      ? secondary
+                      : highlighted,
+                })
+              }
             >
               Explore
             </button>
           </div>
           <MuscleMap
-            primary={body ? [body] : highlighted}
-            secondary={body ? [] : secondary}
+            primary={body ? [body] : role === 'secondary' && secondary.length ? [] : highlighted}
+            secondary={body || role === 'primary' ? [] : secondary}
             onPick={chooseMuscle}
             compact
           />
@@ -246,19 +257,18 @@ export function Today() {
               </button>
             </div>
           ) : (
-            <div className="legend">
-              <span>
-                <i />
-                Primary
-              </span>
-              <span>
-                <i />
-                Secondary
-              </span>
-              <span>
-                <i />
-                Other
-              </span>
+            <div className="legend" role="group" aria-label="Show muscle groups">
+              {(['primary', 'secondary', 'both'] as const).map((x) => (
+                <button
+                  key={x}
+                  aria-pressed={x === role}
+                  disabled={x === 'secondary' && !secondary.length}
+                  onClick={() => selectRole(role === x ? 'both' : x)}
+                >
+                  <i />
+                  {title(x)}
+                </button>
+              ))}
             </div>
           )}
         </section>
@@ -411,6 +421,12 @@ export function Routines() {
           </div>
         </>
       )}
+      <MenuRow
+        title="Strength programs"
+        copy="Full body, upper/lower or push/pull/legs"
+        icon={CalendarRange}
+        onClick={() => show({ kind: 'programs' })}
+      />
       <Section name="Ready to start" />
       <div className="list">
         {list.map((p) => (

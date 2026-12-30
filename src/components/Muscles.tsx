@@ -1,3 +1,4 @@
+import { PRIMARY, SECONDARY } from '../coach/focus'
 import { useId } from 'react'
 import { groupMap } from '../builder'
 import groups from '../data/muscle-paths.json'
@@ -70,10 +71,13 @@ export function MuscleMap({
               preserveAspectRatio="xMidYMid meet"
             >
               <defs>
-                {['#68727a', '#4daa8f', '#79f7bc', '#52d9a1'].map((c, i) => (
+                {['#77828c', '#4daa8f', PRIMARY, '#52d9a1', SECONDARY].map((c, i) => (
                   <linearGradient key={i} id={id + i} x1={0} x2=".8" y1={0} y2="1">
                     <stop stopColor={c} />
-                    <stop offset="1" stopColor={['#3a434c', '#296252', '#43ca98', '#34936f'][i]} />
+                    <stop
+                      offset="1"
+                      stopColor={['#3a434c', '#296252', '#37ce95', '#34936f', '#8862dc'][i]}
+                    />
                   </linearGradient>
                 ))}
               </defs>
@@ -92,7 +96,7 @@ export function MuscleMap({
                   : primary.includes(m)
                     ? 2
                     : secondary.includes(m)
-                      ? 1
+                      ? 4
                       : 0
                 return (
                   <g

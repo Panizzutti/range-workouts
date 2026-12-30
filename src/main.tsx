@@ -6,4 +6,5 @@ import './styles/home.css'
 import './styles/library.css'
 import './styles/progress.css'
 import './styles/training.css'
+import './styles/coaching.css'
 createRoot(document.getElementById('root')!).render(<App />)

@@ -19,6 +19,9 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   baseOptions,
+  withGym,
+  coachOptions,
+  rememberOptions,
   eligible,
   generate,
   parsePrompt,
@@ -31,6 +34,8 @@ import { candidateList, chatPrompt, parseRoutine } from '../coach/import'
 import { equipment, type Exercise } from '../data/types'
 import {
   addDays,
+  currentGym,
+  gymHistory,
   day,
   levelLabel,
   minutes,
@@ -181,7 +186,9 @@ export function AIImport({
   )
   const report = useMemo(
     () =>
-      text.trim() ? parseRoutine(text, options, db, d.history, d.prefs.rest, d.prefs.unit) : undefined,
+      text.trim()
+        ? parseRoutine(text, options, db, gymHistory(d), d.prefs.rest, d.prefs.unit)
+        : undefined,
     [text, options, db, d.history, d.prefs],
   )
   function see() {
@@ -293,8 +300,28 @@ function summaryFor(history: History[], map: Map<string, Exercise>) {
 }
 export function Trainer() {
   const { db, map, d, set, go, show, query, online, start, save, toast } = useRange()
-  const [o, change] = useState<Options>(
-    () => query.options ?? { ...baseOptions(d.prefs), muscles: query.muscles ?? [] },
+  const [current, change] = useState<Options>(() => {
+    const saved = coachOptions(d)
+    return query.options ?? { ...saved, muscles: query.muscles ?? saved.muscles }
+  })
+  const gym = currentGym(d.prefs)
+  const gymId = useRef(gym?.id)
+  useEffect(() => {
+    if (gymId.current === gym?.id) return
+    gymId.current = gym?.id
+    change((s) => (s.focus === 'gym' ? { ...s, gear: [...equipment] } : s))
+  }, [gym?.id])
+  const o = useMemo(
+    () =>
+      withGym(
+        {
+          ...current,
+          avoid: unique([...current.avoid, ...d.prefs.avoid]),
+          exclude: unique([...current.exclude, ...d.prefs.hidden]),
+        },
+        d.prefs,
+      ),
+    [current, d.prefs],
   )
   const [prompt, write] = useState(query.prompt ?? ''),
     [turns, setTurns] = useState<Turn[]>([])
@@ -305,6 +332,8 @@ export function Trainer() {
     [busy, wait] = useState(false)
   const info = useAccess(),
     api = !local && info?.ready && online
+  const [exclusions, review] = useState<string[]>()
+  const pending = o.exclude.filter((id) => !d.prefs.hidden.includes(id) && map.has(id))
   const last = turns.at(-1),
     lastPlan = turns.findLast((x) => x.plan)?.plan
   const end = useRef<HTMLDivElement>(null)
@@ -324,7 +353,7 @@ export function Trainer() {
   async function ask(input: string, useAPI = api) {
     if (busy) return
     const question = input.trim() || 'Build my workout'
-    const updated = parsePrompt(question, o, d)
+    const updated = withGym(parsePrompt(question, o, d), d.prefs)
     updated.avoid = unique([...updated.avoid, ...d.prefs.avoid, ...o.avoid])
     updated.exclude = unique([...updated.exclude, ...d.prefs.hidden])
     change(updated)
@@ -357,7 +386,9 @@ export function Trainer() {
         ? eligible(available, updated).filter((e) => !previousIds.has(e.id))
         : []
     const dbForTurn = unseen.length >= previousIds.size && previousIds.size ? unseen : available
-    const candidates = useAPI ? candidateList(updated, dbForTurn, []) : eligible(dbForTurn, updated)
+    const candidates = useAPI
+      ? candidateList(updated, dbForTurn, [], d.stars)
+      : eligible(dbForTurn, updated)
     if (!candidates.length) {
       finish(
         question,
@@ -399,7 +430,7 @@ export function Trainer() {
           JSON.stringify(data.plan),
           updated,
           db,
-          d.history,
+          gymHistory(d),
           d.prefs.rest,
           d.prefs.unit,
         )
@@ -440,7 +471,7 @@ export function Trainer() {
       }
       return
     }
-    const plan = generate(updated, dbForTurn, d.history, d.prefs)
+    const plan = generate(updated, dbForTurn, d.history, d.prefs, Math.random, d.stars)
     if (!plan) {
       finish(
         question,
@@ -598,6 +629,9 @@ export function Trainer() {
                 </div>
               ))}
               <div className="chips">
+                {pending.length > 0 && (
+                  <button onClick={() => review(pending)}>Always avoid · {pending.length}</button>
+                )}
                 <button onClick={() => ask('Make it shorter')}>Shorter</button>
                 <button onClick={() => ask('Different moves')}>Shuffle</button>
                 <button onClick={() => ask('Make it rare')}>Rare version</button>
@@ -657,6 +691,14 @@ export function Trainer() {
         </section>
         <aside>
           <div className="panel coach-settings">
+            {o.focus !== 'stretch' && (
+              <MenuRow
+                title={gym?.name ?? 'Gym & equipment'}
+                icon={Dumbbell}
+                copy={gym ? 'Active gym · change equipment' : 'Use a saved equipment list'}
+                onClick={() => show({ kind: 'gym' })}
+              />
+            )}
             <div className="topline">
               <h2>Preferences</h2>
               <button className="text-button" onClick={() => filter(true)}>
@@ -715,10 +757,37 @@ export function Trainer() {
             />
             <p className="caption">
               {pool.length} matches · {o.avoid.length} contact exclusions
+              {o.exclude.length > 0 ? ' · ' + o.exclude.length + ' moves excluded' : ''}
             </p>
-            <button className="text-button" onClick={clear}>
-              Reset preferences
-            </button>
+            <div className="preference-actions">
+              <button
+                className="text-button"
+                onClick={() => {
+                  set((s) => ({
+                    ...s,
+                    prefs: { ...s.prefs, coachDefaults: rememberOptions(o, s.prefs) },
+                  }))
+                  toast('Saved as your starting filters')
+                }}
+              >
+                {d.prefs.coachDefaults ? 'Update defaults' : 'Remember preferences'}
+              </button>
+              <button className="text-button" onClick={clear}>
+                Reset preferences
+              </button>
+            </div>
+            {d.prefs.coachDefaults && (
+              <button
+                className="text-button"
+                onClick={() => {
+                  set((s) => ({ ...s, prefs: { ...s.prefs, coachDefaults: undefined } }))
+                  clear()
+                  toast('Defaults cleared · exclusions kept')
+                }}
+              >
+                Forget saved defaults
+              </button>
+            )}
           </div>
           <div className="panel list">
             <MenuRow
@@ -739,10 +808,47 @@ export function Trainer() {
           </div>
         </aside>
       </div>
+      {exclusions && (
+        <Sheet
+          title="Remember exclusions"
+          close={() => review(undefined)}
+          back
+          foot={
+            <button
+              disabled={!exclusions.length}
+              className="primary"
+              onClick={() => {
+                set((s) => ({
+                  ...s,
+                  stars: s.stars.filter((x) => !exclusions.includes(x)),
+                  prefs: { ...s.prefs, hidden: unique([...s.prefs.hidden, ...exclusions]) },
+                }))
+                review(undefined)
+                toast('Excluded · undo in Settings')
+              }}
+            >
+              Always avoid {exclusions.length} {exclusions.length === 1 ? 'exercise' : 'exercises'}
+            </button>
+          }
+        >
+          <p>
+            These movements are already excluded for this request. Choose which ones to avoid in future
+            workouts, including swaps and imports.
+          </p>
+          {pending.map((id) => (
+            <Toggle
+              key={id}
+              title={map.get(id)!.name}
+              value={exclusions.includes(id)}
+              change={(on) => review(on ? [...exclusions, id] : exclusions.filter((x) => x !== id))}
+            />
+          ))}
+        </Sheet>
+      )}
       {filters && <Filters options={o} close={() => filter(false)} onDone={change} coach />}
       {dialog === 'paste' && (
         <AIImport
-          options={parsePrompt(prompt, o, d)}
+          options={withGym(parsePrompt(prompt, o, d), d.prefs)}
           prompt={prompt}
           embeddedClose={() => setDialog(null)}
         />

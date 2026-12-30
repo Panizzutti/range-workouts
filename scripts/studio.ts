@@ -44,11 +44,17 @@ for (let base = 0; base < target.length; base += groupSize) {
     const scene = new T.Scene(),
       coach = createCoach(buf, e)
     scene.add(coach.mesh)
-    const j = coach.pose(sample(e.poses, Number(process.env.POSE ?? 1), mirror), mirror)
+    const focus = process.env.FOCUS
+    const j = coach.pose(
+      sample(e.poses, Number(process.env.POSE ?? 1), mirror),
+      mirror,
+      focus === 'primary' || focus === 'secondary' ? focus : 'both',
+    )
     propsFor(scene, e, mirror)(j)
     const pix = draw(scene, e, Number(process.env.ANGLE ?? e.angle ?? 27), {
       width: W,
       height: H,
+      shaded: true,
       tilt,
       phase: Number(process.env.POSE ?? 1),
       mirror,

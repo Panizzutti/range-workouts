@@ -1,0 +1,214 @@
+/* Scoped to secondary views. Keep the timer and daily screen uncluttered. */
+.gym-row,
+.preference-actions,
+.load-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.gym-row .menu-row {
+  flex: 1;
+  min-width: 0;
+}
+.gym-row .icon {
+  flex-shrink: 0;
+}
+.gym-row svg,
+.setup-card .inline > svg {
+  color: var(--mint);
+}
+.gym-row .danger svg {
+  color: var(--red);
+}
+.preference-actions {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.load-note {
+  color: var(--soft);
+  background: var(--mint-soft);
+  padding: 9px 12px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  border-radius: 12px;
+}
+.load-note button {
+  flex-shrink: 0;
+  min-height: 38px;
+}
+.split-picker,
+.focus-rows {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.split-picker button,
+.focus-rows button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 6px;
+  border: 1px solid var(--edge);
+  background: var(--raised);
+  border-radius: 16px;
+  padding: 14px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.split-picker button[aria-pressed='true'],
+.focus-rows button[aria-pressed='true'] {
+  border-color: var(--mint);
+  background: var(--mint-soft);
+}
+.split-picker strong,
+.focus-rows strong {
+  font-size: 0.9375rem;
+  font-weight: 750;
+}
+.split-picker span,
+.focus-rows span {
+  font-size: 0.875rem;
+  color: var(--soft);
+}
+.split-picker button > div {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  width: 100%;
+  margin-top: 5px;
+}
+.split-picker i {
+  height: 13px;
+  border-radius: 3px;
+  background: var(--edge);
+}
+.split-picker i.active {
+  background: var(--mint);
+}
+.focus-rows {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.focus-rows button {
+  justify-content: flex-start;
+}
+.focus-rows strong {
+  color: var(--mint);
+}
+.focus-rows button + button strong {
+  color: #b39aff;
+}
+.focus-rows button + button[aria-pressed='true'] {
+  border-color: #b39aff;
+  background: #b39aff14;
+}
+.review-row {
+  padding: 4px 20px;
+}
+.review-grid > div {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  text-align: right;
+  font-size: 0.9375rem;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--edge);
+  color: var(--soft);
+  gap: 5px;
+}
+.review-grid > div:first-child {
+  color: var(--mid);
+  font-size: 0.8125rem;
+}
+.review-grid span:first-child {
+  text-align: left;
+}
+.review-grid strong {
+  color: var(--mint);
+}
+.muscle-trends {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.muscle-trends .series-chart {
+  margin: 0;
+}
+.muscle-trends .caption {
+  margin: 0;
+}
+.muscle-trends .field select {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.muscle-summary {
+  display: grid;
+  gap: 5px;
+}
+.muscle-trends .text-button {
+  justify-self: start;
+}
+@media (max-width: 440px) {
+  .split-picker button {
+    padding: 12px 9px;
+  }
+  .split-picker strong {
+    font-size: 0.875rem;
+  }
+  .split-picker button > div {
+    gap: 2px;
+  }
+  .review-grid > div {
+    font-size: 0.875rem;
+  }
+}
+@media (max-width: 355px) {
+  .split-picker {
+    grid-template-columns: 1fr;
+  }
+  .split-picker button {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .split-picker button > div {
+    grid-column: span 2;
+  }
+  .split-picker i {
+    height: 6px;
+  }
+}
+
+.legend button {
+  font: inherit;
+  min-height: 40px;
+  color: var(--mid);
+  white-space: nowrap;
+  position: relative;
+}
+.legend button[aria-pressed='true'] {
+  color: var(--white);
+}
+.legend button[aria-pressed='true']:after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--mint);
+  border-radius: 8px;
+}
+.legend button:nth-child(2)[aria-pressed='true']:after {
+  background: #b39aff;
+}
+@media (min-width: 771px) and (max-width: 970px) {
+  .legend {
+    gap: 7px;
+  }
+  .legend button {
+    gap: 4px;
+  }
+}

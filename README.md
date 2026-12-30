@@ -52,6 +52,22 @@ Try the [six-minute Rare standing flow](https://range-workouts.placidwoodpecker5
 - **Log workout → Log a past session** accepts notes and iPhone keyboard dictation. Try “Yesterday I did bench press 2 sets of 8 at 45 kg, then calf stretch 30 seconds left only”. Check each field and tap **Confirm completed sets**. For several movements, use “then” or a new line.
 - **Progress** shows a calendar, streaks, training volume, time, individual exercise trends, estimated strength records, muscle distribution, side balance and optional mobility measurements. Tap a measurement to track changes. Estimates and exercise time are different from a direct measurement of flexibility.
 
+## Make Range fit your training
+
+- In [Coach](https://range-workouts.placidwoodpecker5.chatgpt.site/#coach), set your filters and tap **Remember preferences**. Dynamic filters use your current favorites and recent training when you return. Try “Gym, 15 minutes, I hate lunges.” Review the matches under **Always avoid** before confirming a lasting exclusion. To undo, expand **Settings → Excluded exercises**. **Forget saved defaults** leaves permanent exclusions alone.
+- Choose **Swap** in a routine or **Swap exercise** before logging a movement in a live workout. Range looks for a shared primary muscle at the same or lower difficulty, keeps the timing mode, checks equipment and exclusions, and favors similar movements and favorites. A live swap pauses the session and clears the old exercise’s weight and note.
+- Open [Gym & weights](https://range-workouts.placidwoodpecker5.chatgpt.site/#gym) to create and select equipment profiles manually. Range remembers the last weight separately for each profile. There is no location tracking. Use **Progress → All history** to filter by gym. To correct a session, tap **Edit → Session gym**.
+- **Automatic progression** and **Next set tips** are independently off by default. On supported lifts, progression can prefill a small increase after two qualifying days at the same weight. It requires the target sets and reps on all sides, a logged effort of 1–7 out of 10 on every working set, at least 48 hours since the last session and an increase no greater than 5%. Review the weight before lifting. Use **Undo** to decline. The separate tips offer options for a subsequent set without logging anything.
+- In [Strength programs](https://range-workouts.placidwoodpecker5.chatgpt.site/#programs), preview full body twice a week, upper/lower four times or push/pull/legs three times. Schedule one, four or eight weeks. Missing main exercises or conflicting calendar dates block scheduling. You can remove the remaining sessions and keep completed logs.
+- In [Progress](https://range-workouts.placidwoodpecker5.chatgpt.site/#progress), tap a muscle and choose its primary or secondary role. Graphs show logged work for that role. A set can involve several muscles. Avoid adding totals across muscles.
+- [Training review](https://range-workouts.placidwoodpecker5.chatgpt.site/#insights) waits for **Analyze my history once** each time. It compares the last 28 days with the previous 28 and offers a next step when possible. This runs on the device, excludes notes and makes no AI request. Account sync remains a separate choice.
+
+### Read the muscle highlights
+
+Try [Qigong archer weight shifts](https://range-workouts.placidwoodpecker5.chatgpt.site/#exercise=lo-draw-bow). Choose **Primary**, **Secondary** or **Both** in the viewer or the Muscles tab. Mint marks the main targets and violet marks secondary targets. The map and 3D coach share the same selection. These regions illustrate the guide’s targets. Individual muscle activation varies with form, anatomy and load.
+
+![The same standing pose showing primary targets in mint, secondary targets in violet, and both together](docs/Range-muscles.png)
+
 ## Ways to build
 
 | Mode | How it works | Connection |

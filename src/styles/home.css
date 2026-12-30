@@ -413,7 +413,7 @@
   gap: clamp(8px, 1.3vw, 18px);
   min-height: 22px;
 }
-.legend span {
+.legend button {
   gap: 7px;
 }
 .legend i {
@@ -422,11 +422,11 @@
   border-radius: 50%;
   background: var(--mint);
 }
-.legend span:nth-child(2) i {
-  background: #36826c;
+.legend button:nth-child(2) i {
+  background: #b39aff;
 }
-.legend span:nth-child(3) i {
-  background: #555f69;
+.legend button:nth-child(3) i {
+  background: linear-gradient(90deg, var(--mint) 50%, #b39aff 50%);
 }
 .body-selection {
   display: flex;
@@ -675,7 +675,7 @@
   .legend {
     font-size: 0.75rem;
   }
-  .legend span {
+  .legend button {
     gap: 5px;
   }
   .routine-card {

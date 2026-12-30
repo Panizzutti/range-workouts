@@ -1,4 +1,5 @@
 import {
+  ChevronDown,
   FlipHorizontal2,
   Maximize2,
   Minimize2,
@@ -11,12 +12,16 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Exercise } from '../data/types'
+import type { MuscleFocus } from './focus'
 import { Figure } from './Figure'
 import { clamp, phase } from './pose'
 import type { View } from './scene'
 
 type Props = {
   e: Exercise
+  focus?: MuscleFocus
+  showFocus?: boolean
+  onFocusChange?: (focus: MuscleFocus) => void
   startMirrored?: boolean
   frame?: number
   frozen?: boolean
@@ -28,6 +33,9 @@ type Props = {
 export function Coach({
   e,
   startMirrored = false,
+  focus,
+  onFocusChange,
+  showFocus = true,
   frame,
   interactive = true,
   frozen = false,
@@ -41,7 +49,10 @@ export function Coach({
   const [playing, setPlaying] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [rate, setRate] = useState(1),
     [full, setFull] = useState(false)
+  const [picked, pick] = useState<MuscleFocus>('both')
+  const target = e.secondary.length ? (focus ?? picked) : 'both'
   const [v, setView] = useState<View>({
+    focus: target,
     t: frame ?? 0.72,
     yaw: e.angle ?? 27,
     zoom: 1,
@@ -72,6 +83,9 @@ export function Coach({
     setView(current.current)
     dirty.current = true
   }
+  useLayoutEffect(() => {
+    if (current.current.focus !== target) update({ focus: target })
+  }, [target])
   useLayoutEffect(() => {
     settings.current = { playing: playing && !frozen, rate, frame }
     if (frame !== undefined) update({ t: frame })
@@ -185,7 +199,7 @@ export function Coach({
       }
       if (ev.key === 'Tab' && outer.current) {
         const nodes = outer.current.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), input, [tabindex="0"]',
+          'button:not(:disabled), input, select, [tabindex="0"]',
         )
         const first = nodes[0],
           last = nodes[nodes.length - 1]
@@ -270,7 +284,16 @@ export function Coach({
           style={{ opacity: status === 'ready' ? 1 : 0 }}
         />
         {status !== 'ready' && (
-          <Figure e={e} t={v.t} mirror={v.mirror} yaw={v.yaw} tilt={v.tilt} zoom={v.zoom} fixed />
+          <Figure
+            e={e}
+            focus={target}
+            t={v.t}
+            mirror={v.mirror}
+            yaw={v.yaw}
+            tilt={v.tilt}
+            zoom={v.zoom}
+            fixed
+          />
         )}
       </div>
       <div className="coach-tag">
@@ -319,6 +342,26 @@ export function Coach({
               update({ t })
             }}
           />
+          {showFocus && e.secondary.length > 0 && (
+            <label className="focus-select" data-active={target} title="Choose highlighted muscles">
+              <span className="focus-dots" aria-hidden="true" />
+              <span aria-hidden="true" data-label={target[0].toUpperCase() + target.slice(1)} />
+              <ChevronDown size={14} aria-hidden="true" />
+              <select
+                value={target}
+                aria-label="Highlighted muscles"
+                onChange={(event) => {
+                  const value = event.currentTarget.value as MuscleFocus
+                  pick(value)
+                  onFocusChange?.(value)
+                }}
+              >
+                <option value="both">Both groups</option>
+                <option value="primary">Primary only · {e.primary.join(', ')}</option>
+                <option value="secondary">Secondary only · {e.secondary.join(', ')}</option>
+              </select>
+            </label>
+          )}
           <button
             aria-label="Change playback speed"
             onClick={() => setRate(rate === 1 ? 0.5 : rate === 0.5 ? 0.25 : 1)}

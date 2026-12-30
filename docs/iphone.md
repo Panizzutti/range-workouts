@@ -17,7 +17,18 @@ This is a manual test plan for a physical device. Record the model, iOS version,
 - Tap Test sound. With voice and tones enabled, start a short timed session, watch the countdown, switch sides, add ten seconds and pause. Check the focus view and test a Bluetooth audio route if used. Verify the app records only completed holds.
 - During a hold, lock the screen, answer a call or switch apps. On return, expect a paused session. Restart mid-session and resume. Skip a move and finish early. Compare the log to actual completed intervals.
 
+## Coaching preferences, muscles and swaps
+
+- Save a rare, standing, shoes-only preference in Coach. Close and reopen the Home Screen app. Request “Gym, I hate lunges.” Inspect the matched list, confirm a subset and make sure only those exercises are permanently hidden. Forget saved defaults, then undo the exclusions in Settings.
+- Open Qigong archer weight shifts. Isolate mint primary targets, violet secondary targets and both. Switch between animation and Muscles and verify the selection follows. Try the overhead triceps stretch and mirror the active side. Inspect the fallback drawing if WebGL is unavailable.
+- Begin a circuit, skip a movement, log another and swap the skipped movement in a later round. Check the original weight clears, the session remains paused and the other log is intact. Undo and check which set reopens.
+- In Progress, tap a muscle and compare primary and secondary charts. Open Training review with Airplane Mode on. Confirm no review appears before opt-in. Run it, clear it and reopen to confirm a new tap is required.
+
 ## Gym, history and privacy
+
+- Create two equipment profiles. Switch between them and check that available moves and last weights follow the active gym. Filter the history calendar by gym and change one session’s gym in Edit. The active selection should stay unchanged.
+- Verify that both weight switches start off. Test each independently. Review any proposed weight before logging, decline with Undo, and verify that a missing effort rating prevents progression.
+- Preview a week in each program, then schedule four weeks. Try scheduling the same dates again. Remove upcoming sessions and check that completed records remain.
 
 - Enter a previous working set. Start the same lift, use the last set shortcut, dictate a new load, alter a rep count and select a warm-up tag. Add another round, change exercises before logging a set and confirm only intended entries are saved.
 - Paste a two-movement log with one side specified. Inspect review and date. Switch kg/lb and compare loads. Record the same mobility measurement twice, switch units and inspect the graph.

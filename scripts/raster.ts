@@ -3,6 +3,41 @@ import * as T from 'three'
 import { solve, sample, project, norm, envelope, dot } from '../src/coach/pose'
 import type { Exercise } from '../src/data/types'
 const light = norm([0.48, 0.78, 0.7])
+/** Match the interactive athlete shader. The offline renders are already
+ * supersampled for the small screens on which they appear. */
+function studio(c: number[], n: number[], p: T.Vector3, world: T.Vector3, centers: T.Vector4[]) {
+  let shade = 0
+  for (const s of centers) {
+    const dx = s.x - p.x,
+      dy = s.y - p.y,
+      dz = s.z - p.z
+    const facing = dx * world.x + dy * world.y + dz * world.z
+    if (facing <= 0) continue
+    const d2 = dx * dx + dy * dy + dz * dz + 0.0004
+    shade += (facing * s.w * s.w) / (Math.sqrt(d2) * (d2 + s.w * s.w))
+  }
+  const floor = Math.min(1, Math.max(0, p.y / 0.07))
+  const occlusion = Math.max(0.27, 1 - 0.78 * shade) * (0.48 + 0.52 * floor * floor * (3 - 2 * floor))
+  const [x, y, z] = n
+  const key = Math.max(0, -0.562 * x + 0.694 * y + 0.449 * z)
+  const fill = Math.max(0, 0.317 * x + 0.382 * y + 0.867 * z)
+  const rim = Math.max(0, 0.921 * x + 0.343 * y - 0.18 * z)
+  const back = Math.max(0, -0.953 * x + 0.17 * y - 0.249 * z)
+  const edge = (1 - Math.abs(z)) ** 4
+  const gloss = Math.max(0, -0.389 * x + 0.507 * y + 0.768 * z) ** 22
+  const glint = Math.max(0, 0.765 * x + 0.301 * y + 0.569 * z) ** 35
+  const tint = Math.max(c[1] - c[0], c[2] - c[1]) >= 0.24 ? 0.23 : 0
+  const base = key * 0.785 + fill * 0.235 + rim * 0.375 + tint
+  const gl = 0.46 * rim ** 4 + glint * 0.13
+  const bounce = 0.36 * back ** 3 + edge * 0.091
+  return c.map((v, k) => {
+    const a = ([0.116, 0.144, 0.186][k] + base) * v
+    const b = [0.49, 0.85, 1][k] * gl + [0.31, 0.98, 0.8][k] * bounce + gloss * 0.103
+    const value = (a + b) * occlusion
+    return Math.min(255, 255 * (value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055))
+  })
+}
+
 export function draw(
   scene: T.Scene,
   e: Exercise,
@@ -76,18 +111,16 @@ export function draw(
       no = g.getAttribute('normal'),
       cc = g.getAttribute('color')
     const normalMatrix = new T.Matrix3().getNormalMatrix(obj.matrixWorld)
-    const fallback = obj.material.color.toArray()
+    const fallback = obj.material.color?.toArray()
+    const centers = obj.material.uniforms?.centers?.value
     const vs = Array.from({ length: pos.count }, (_, i) => {
-      const [x, y, z] = project(
-        new T.Vector3().fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld).toArray(),
-        yaw,
-        tilt,
-      )
-      const normal = project(
-        new T.Vector3().fromBufferAttribute(no, i).applyMatrix3(normalMatrix).normalize().toArray(),
-        yaw,
-        tilt,
-      )
+      const worldPos = new T.Vector3().fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld)
+      const worldNormal = new T.Vector3()
+        .fromBufferAttribute(no, i)
+        .applyMatrix3(normalMatrix)
+        .normalize()
+      const [x, y, z] = project(worldPos.toArray(), yaw, tilt)
+      const normal = project(worldNormal.toArray(), yaw, tilt)
       const brightness =
         0.42 + 0.65 * Math.max(0, dot(normal, light)) + 0.26 * (1 - Math.abs(normal[2])) ** 4
       const color = cc ? [cc.getX(i), cc.getY(i), cc.getZ(i)] : fallback
@@ -95,7 +128,9 @@ export function draw(
         (x - center[0]) * k + W / 2,
         (center[1] - y) * k + H / 2,
         z,
-        ...color.map((f: number) => Math.min(255, 255 * Math.pow(f * brightness, 0.4545))),
+        ...(centers
+          ? studio(color, normal, worldPos, worldNormal, centers)
+          : color.map((f: number) => Math.min(255, 255 * Math.pow(f * brightness, 0.4545)))),
       ]
     })
     const idx = g.index?.array || vs.map((v, i) => i)

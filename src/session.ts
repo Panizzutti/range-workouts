@@ -2,6 +2,8 @@ import { isTimed, library } from './data/catalog'
 import type { Exercise } from './data/types'
 import {
   blank,
+  toItem,
+  type Item,
   uid,
   type Active,
   type History,
@@ -62,6 +64,7 @@ export function begin(plan: Routine, prefs: Prefs, map = library, now = Date.now
   const stageMs = durationMs(tasks[0])
   return {
     id: uid(),
+    gymId: prefs.activeGym,
     plan,
     tasks,
     pos: 0,
@@ -145,6 +148,7 @@ export function undo(a: Active, now = Date.now()) {
 export function finish(a: Active, now = Date.now()): History {
   return {
     id: a.id,
+    gymId: a.gymId,
     name: a.plan.name,
     start: a.started,
     seconds: Math.min(604800, elapsed(a, now)),
@@ -152,6 +156,21 @@ export function finish(a: Active, now = Date.now()): History {
     logs: a.logs,
     note: a.note,
     source: 'session',
+  }
+}
+export function replacementItem(it: Item, e: Exercise, prefs: Prefs): Item {
+  const next = toItem(e, [], prefs.rest)
+  return {
+    ...next,
+    kg: 0,
+    keepLoad: true,
+    note: undefined,
+    group: it.group,
+    onlySide: e.unilateral ? it.onlySide : undefined,
+    sets: Math.min(it.sets, next.sets),
+    rest: Math.max(it.rest, next.rest),
+    secs: Math.min(it.secs, next.secs),
+    reps: Math.min(it.reps, next.reps),
   }
 }
 export function swapRemaining(
@@ -163,26 +182,29 @@ export function swapRemaining(
   now = Date.now(),
 ) {
   const item = a.plan.items[index]
-  const items = a.plan.items.map((it, k) =>
-    k === index
-      ? {
-          ...it,
-          ex: e.id,
-          kg: 0,
-          keepLoad: true,
-          note: undefined,
-          onlySide: e.unilateral ? item.onlySide : undefined,
-          reps: e.reps ?? 1,
-          secs: e.seconds,
-        }
-      : it,
-  )
+  const t = a.tasks[a.pos]
+  if (!item || t?.index !== index || a.logs.some((l) => l.index === index)) return a
+  const replacement = replacementItem(item, e, prefs)
+  // Already skipped rounds stay skipped. Only cap the sets still to do.
+  replacement.sets = Math.min(item.sets, t.round - 1 + replacement.sets)
+  const items = a.plan.items.map((it, k) => (k === index ? replacement : it))
   const plan = { ...a.plan, id: uid(), items }
-  const t = a.tasks[a.pos],
-    tasks = queue(plan, prefs, map)
+  const tasks = queue(plan, prefs, map)
   const pos = tasks.findIndex((x) => x.index === index && x.round === t.round)
-  if (pos < 0 || !item || a.logs.some((l) => l.index === index)) return a
-  return go({ ...a, plan, tasks }, pos, now)
+  if (pos < 0) return a
+  // A different side count can move other, completed tasks in an earlier
+  // circuit round. Undo must still point at the right set after the swap.
+  let logs = a.logs
+  if (item.group && t.round > 1 && logs.length) {
+    const steps = new Map<string, number>()
+    for (let i = 0; i < pos; i++) {
+      const x = tasks[i]
+      if (x.kind === 'set' || x.kind === 'hold') steps.set([x.index, x.round, x.side].join('/'), i)
+    }
+    logs = logs.map((l) => ({ ...l, step: steps.get([l.index, l.round, l.side].join('/')) ?? l.step }))
+  }
+  const next = go({ ...a, plan, tasks, logs }, pos, now)
+  return a.pausedAt ? pause(next, now) : next
 }
 export const oneRM = (kg: number, reps: number) =>
   kg > 0 && reps >= 1 && reps <= 12 ? (reps === 1 ? kg : kg * (1 + reps / 30)) : 0

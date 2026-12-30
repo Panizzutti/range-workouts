@@ -9,6 +9,9 @@ export type View =
   | {
       kind:
         | 'account'
+        | 'programs'
+        | 'gym'
+        | 'insights'
         | 'past'
         | 'settings'
         | 'routines'
@@ -20,6 +23,7 @@ export type View =
         | 'backups'
         | 'quick'
     }
+  | { kind: 'swap'; plan: Routine; index: number; onPick: (e: Exercise) => void }
   | { kind: 'record'; h: History }
   | { kind: 'success'; h: History }
   | { kind: 'measure'; metric?: string }

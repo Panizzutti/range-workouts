@@ -22,7 +22,7 @@ import {
 import { useState } from 'react'
 import {
   adaptPlan,
-  alternatives,
+  withGym,
   baseOptions,
   eligible,
   reason,
@@ -38,6 +38,8 @@ import {
   day,
   displayWeight,
   gearOf,
+  gymHistory,
+  currentGym,
   labelGear,
   longTime,
   minutes,
@@ -51,8 +53,9 @@ import {
   type Routine,
   type Targets,
 } from '../model'
+import { startingItem } from '../load'
 import { copyText, shareFile } from '../persistence'
-import { duration } from '../session'
+import { duration, replacementItem } from '../session'
 import { routineLink } from '../sharing'
 import { useRange } from '../store'
 import { tunePlan } from '../targets'
@@ -83,11 +86,17 @@ function useRoutineActions(plan: Routine) {
     gear: [...equipment],
     level: 3,
   }
-  const allowed = eligible(db, {
-    ...rules,
-    exclude: unique([...rules.exclude, ...d.prefs.hidden]),
-    avoid: unique([...rules.avoid, ...d.prefs.avoid]),
-  })
+  const allowed = eligible(
+    db,
+    withGym(
+      {
+        ...rules,
+        exclude: unique([...rules.exclude, ...d.prefs.hidden]),
+        avoid: unique([...rules.avoid, ...d.prefs.avoid]),
+      },
+      d.prefs,
+    ),
+  )
   return { saved, gear, restricted, rules, allowed }
 }
 function AdjustAll({
@@ -217,33 +226,15 @@ export function PlanDetails({ plan, shared = false }: { plan: Routine; shared?: 
         )
       })
       .join('\n')
+  const previous = gymHistory(d)
   const secs = duration(plan, d.prefs, map)
   const swap = (i: number) => {
-    const e = map.get(plan.items[i].ex)!
-    const choices = alternatives(
-      e,
-      rules,
-      allowed,
-      plan.items.map((x) => x.ex),
-    )
     show({
-      kind: 'picker',
-      allowed: (choices.length ? choices : allowed.filter((x) => x.id !== e.id)).map((x) => x.id),
+      kind: 'swap',
+      plan,
+      index: i,
       onPick: (choice) => {
-        // Replace the underlying plan sheet after the picker is dismissed.
-        const items = plan.items.map((it, k) =>
-          k !== i
-            ? it
-            : {
-                ...toItem(choice, d.history, d.prefs.rest),
-                secs:
-                  isTimed(choice) && !isGym(choice)
-                    ? Math.min(it.secs, Math.round(choice.seconds * 1.5))
-                    : choice.seconds,
-                group: it.group,
-                onlySide: choice.unilateral ? it.onlySide : undefined,
-              },
-        )
+        const items = plan.items.map((it, k) => (k !== i ? it : replacementItem(it, choice, d.prefs)))
         queueMicrotask(() => replace({ kind: 'plan', plan: { ...plan, id: uid(), items } }))
       },
     })
@@ -320,19 +311,21 @@ export function PlanDetails({ plan, shared = false }: { plan: Routine; shared?: 
           {restricted.length === 1
             ? 'One movement conflicts'
             : restricted.length + ' movements conflict'}{' '}
-          with your exclusions. Swap or remove {restricted.length === 1 ? 'it' : 'them'} to start.
+          with your exclusions or equipment
+          {currentGym(d.prefs) ? ' at ' + currentGym(d.prefs)!.name : ''}. Swap or remove{' '}
+          {restricted.length === 1 ? 'it' : 'them'} to start.
         </Message>
       )}
       {(!stand || !!restricted.length) && (
         <div className="chips">
           {!stand && (
-            <button onClick={() => propose(adaptPlan(plan, d.prefs, map, true))}>
+            <button onClick={() => propose(adaptPlan(plan, d.prefs, map, true, d.stars))}>
               <Footprints size={16} />
               Make shoes only
             </button>
           )}
           {!!restricted.length && (
-            <button onClick={() => propose(adaptPlan(plan, d.prefs, map))}>
+            <button onClick={() => propose(adaptPlan(plan, d.prefs, map, false, d.stars))}>
               <Repeat2 size={16} />
               Replace conflicts
             </button>
@@ -419,7 +412,7 @@ export function PlanDetails({ plan, shared = false }: { plan: Routine; shared?: 
               <ExerciseRow
                 e={e}
                 compact
-                description={amount(it, e, d.prefs.unit)}
+                description={amount(startingItem(d, it, e, previous), e, d.prefs.unit)}
                 action={<Icon icon={Repeat2} label={'Swap ' + e.name} onClick={() => swap(i)} />}
               />
             </div>
@@ -550,7 +543,7 @@ export function EditPlan({ plan, log = false }: { plan?: Routine; log?: boolean 
       toast('Maximum of 120 exercises per routine')
       return
     }
-    update((p) => ({ ...p, items: [...p.items, toItem(e, d.history, d.prefs.rest)] }))
+    update((p) => ({ ...p, items: [...p.items, toItem(e, gymHistory(d), d.prefs.rest)] }))
     term('')
     expand(-1)
   }
@@ -728,16 +721,10 @@ export function EditPlan({ plan, log = false }: { plan?: Routine; log?: boolean 
                     className="text-button"
                     onClick={() =>
                       show({
-                        kind: 'picker',
-                        allowed: allowed.map((x) => x.id),
-                        onPick: (choice) =>
-                          modify(i, {
-                            ...toItem(choice, d.history, d.prefs.rest),
-                            group: it.group,
-                            onlySide: choice.unilateral ? it.onlySide : undefined,
-                            keepLoad: false,
-                            note: undefined,
-                          }),
+                        kind: 'swap',
+                        plan: draft,
+                        index: i,
+                        onPick: (choice) => modify(i, replacementItem(it, choice, d.prefs)),
                       })
                     }
                   >
@@ -815,7 +802,7 @@ export function EditPlan({ plan, log = false }: { plan?: Routine; log?: boolean 
 export function AddToRoutine({ ex }: { ex: string }) {
   const { map, d, show, replace, toast, close, set } = useRange()
   const e = map.get(ex)!,
-    item = toItem(e, d.history, d.prefs.rest)
+    item = toItem(e, gymHistory(d), d.prefs.rest)
   return (
     <Sheet title="Add to routine" back>
       <ExerciseRow e={e} compact />
