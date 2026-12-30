@@ -637,3 +637,84 @@ test('online coach only sends eligible moves and one opted-in summary, with priv
   await pendingWrites()
   assert.equal((await readData()).usage.length, 3)
 })
+
+test('ChatGPT sync waits for consent and restores a cloud profile after confirmation', async () => {
+  const original = globalThis.fetch,
+    confirm = w.confirm
+  let uploads = 0
+  const profile = blank()
+  profile.prefs.goal = 6
+  const cloud = { account: 'abc', email: 'test@example.com', rev: 'test1', when: Date.now(), profile }
+  globalThis.fetch = async (input, init) => {
+    if (input !== '/api/profile') return original(input, init)
+    if (init?.method === 'PUT') uploads++
+    return Response.json(
+      (init?.headers as Record<string, string>)?.['X-Range-Version'] === cloud.rev
+        ? { ...cloud, profile: null, unchanged: true }
+        : cloud,
+    )
+  }
+  try {
+    await readData()
+    history.replaceState(null, '', '/#account')
+    render(<Application initial={blank()} />)
+    await screen.findByText('Use cloud copy')
+    assert.equal(localStorage.getItem('range-cloud-v1'), null)
+    w.confirm = () => false
+    click(text('Use cloud copy'))
+    assert.equal(localStorage.getItem('range-cloud-v1'), null)
+    w.confirm = () => true
+    click(text('Use cloud copy'))
+    await waitFor(() => assert.ok(localStorage.getItem('range-cloud-v1')), { timeout: 3500 })
+    assert.equal((await readData()).prefs.goal, 6)
+    assert.equal(uploads, 0)
+  } finally {
+    localStorage.removeItem('range-cloud-v1')
+    globalThis.fetch = original
+    w.confirm = confirm
+  }
+})
+test('a linked phone uploads saved offline edits on reconnect and stops after unlink', async () => {
+  const { renderHook } = await import('@testing-library/react')
+  const { useSync } = await import('../src/sync')
+  const original = globalThis.fetch
+  let rev = '',
+    writes = 0,
+    goal = 0
+  globalThis.fetch = async (_, init) => {
+    if (init?.method === 'PUT') {
+      const body = JSON.parse(String(init.body))
+      if (body.rev !== rev) return Response.json({}, { status: 409 })
+      rev = String(++writes)
+      goal = body.profile.prefs.goal
+    }
+    return Response.json({ account: 'test', rev, when: Date.now(), profile: null, unchanged: !!rev })
+  }
+  try {
+    const props = { data: blank(), online: true, ready: true }
+    const hook = renderHook(({ data, online, ready }) => useSync(data, ready, online, true, () => {}), {
+      initialProps: props,
+    })
+    await waitFor(() => assert.ok(hook.result.current.remote))
+    assert.equal(writes, 0)
+    await act(async () => hook.result.current.run('push'))
+    assert.equal(writes, 1)
+    const updated = blank()
+    updated.prefs.goal = 7
+    hook.rerender({ data: updated, online: false, ready: true })
+    await act(async () => hook.result.current.run())
+    assert.equal(writes, 1)
+    hook.rerender({ data: updated, online: true, ready: false })
+    await act(async () => hook.result.current.run())
+    assert.equal(writes, 1)
+    hook.rerender({ data: updated, online: true, ready: true })
+    await waitFor(() => assert.equal(goal, 7))
+    assert.equal(writes, 2)
+    act(() => hook.result.current.off())
+    assert.equal(localStorage.getItem('range-cloud-v1'), null)
+    hook.unmount()
+  } finally {
+    globalThis.fetch = original
+    localStorage.removeItem('range-cloud-v1')
+  }
+})

@@ -444,7 +444,7 @@ export function PlanDetails({ plan, shared = false }: { plan: Routine; shared?: 
       {sharing && (
         <Sheet title="Share routine" close={() => share(false)}>
           <p>
-            Share the exercise list and targets. Personal weights, notes and history stay on this device.
+            Share the exercise list and targets. Shared links omit personal weights, notes and history.
           </p>
           <textarea readOnly aria-label="Routine preview" value={text} rows={7} />
           {link ? (

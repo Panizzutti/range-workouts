@@ -59,6 +59,13 @@ export async function readData(): Promise<Data> {
     raw = fallbackSource ? JSON.parse(fallbackSource) : null
   }
   recovery = raw
+  // If the device lost its local database, never upload an empty profile
+  // under the previous sync link. Require a new explicit choice.
+  if (!raw) {
+    try {
+      if (localStorage.getItem(primaryMarker)) localStorage.removeItem('range-cloud-v1')
+    } catch {}
+  }
   const d = raw ? validateData(raw) : blank()
   // A restored timer always waits for the user. A sudden process kill must
   // never count time away from the screen as completed exercise.

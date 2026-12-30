@@ -1,3 +1,5 @@
+import { useSync } from './sync'
+import { Account } from './components/Account'
 import {
   ChartNoAxesCombined,
   Settings as Cog,
@@ -31,6 +33,8 @@ import { AppContext, type Page, type RangeContext, type View } from './store'
 
 function Overlay({ v }: { v: View }) {
   switch (v.kind) {
+    case 'account':
+      return <Account />
     case 'exercise':
       return <ExerciseDetail id={v.ex} />
     case 'custom':
@@ -118,6 +122,11 @@ export function Application({ initial }: { initial: Data }) {
   useEffect(() => {
     function receive() {
       if (d.session) return
+      if (location.hash === '#account') {
+        history.replaceState(null, '', location.pathname)
+        stack([{ kind: 'settings' }, { kind: 'account' }])
+        return
+      }
       if (location.hash.startsWith('#routine=')) {
         const id = location.hash.slice('#routine='.length)
         const plan = [daily, ...starters].find((r) => r.id === id)
@@ -266,7 +275,20 @@ export function Application({ initial }: { initial: Data }) {
     toast(saved ? 'Removed from saved routines' : 'Routine saved')
   }
   const favorite = (id: string) => set((s) => ({ ...s, stars: toggle(s.stars, id) }))
+  const sync = useSync(
+    d,
+    persisted === d && !error,
+    offline.online,
+    views.at(-1)?.kind === 'account',
+    set,
+  )
+  const needsReview =
+    !!sync.link && (!!sync.remote || sync.guest || sync.label.startsWith('Different ChatGPT'))
+  useEffect(() => {
+    if (needsReview && !d.session) toast('Sync paused. Open Settings → Account & sync.')
+  }, [needsReview, !!d.session, toast])
   const value: RangeContext = {
+    sync,
     d,
     set,
     map,

@@ -8,6 +8,7 @@ export type View =
   | { kind: 'edit'; plan?: Routine; log?: boolean }
   | {
       kind:
+        | 'account'
         | 'past'
         | 'settings'
         | 'routines'
@@ -28,6 +29,7 @@ export type View =
   | { kind: 'template'; ex: string }
   | { kind: 'ai-import'; options: Options }
 export type RangeContext = {
+  sync: ReturnType<typeof import('./sync').useSync>
   d: Data
   set: Dispatch<SetStateAction<Data>>
   map: Map<string, Exercise>

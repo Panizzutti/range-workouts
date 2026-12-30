@@ -1,3 +1,4 @@
+import { profileAPI, type StorageEnv } from './profile'
 import { coachAPI, type Env } from './coach'
 type Asset = { type: string; bytes: string; gzip: boolean; etag: string }
 declare const ASSETS: Record<string, Asset>
@@ -16,8 +17,9 @@ function decode(s: string) {
   return bytes
 }
 export default {
-  async fetch(req: Request, env: Env) {
+  async fetch(req: Request, env: Env & StorageEnv) {
     const url = new URL(req.url)
+    if (url.pathname === '/api/profile') return profileAPI(req, env)
     if (url.pathname.startsWith('/api/')) return coachAPI(req, env)
     const path = url.pathname === '/' ? '/index.html' : url.pathname
     if (!Object.prototype.hasOwnProperty.call(ASSETS, path))

@@ -155,7 +155,7 @@ function AccessPanel({ info, close }: { info?: Access; close: () => void }) {
       <p className="caption">
         An online request sends your prompt, selected filters, the current plan’s movement IDs and a list
         of eligible movements. Recent training is optional for each request. Your full history and
-        measurements stay on your device.
+        measurements are excluded from AI requests.
       </p>
     </Sheet>
   )

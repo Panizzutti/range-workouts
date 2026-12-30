@@ -37,7 +37,7 @@ import { Contacts } from './Filters'
 import { DeviceCheck } from './DeviceCheck'
 
 export function Settings() {
-  const { d, show, set, map, offlineReady, offlineDetail, go, toast } = useRange()
+  const { sync, d, show, set, map, offlineReady, offlineDetail, go, toast } = useRange()
   const p = d.prefs
   const patch = (patch: Partial<Prefs>) => set((v) => ({ ...v, prefs: { ...v.prefs, ...patch } }))
   function testAudio() {
@@ -48,6 +48,12 @@ export function Settings() {
   return (
     <Sheet title="Settings">
       <div className="list">
+        <MenuRow
+          title="Account & sync"
+          icon={CloudDownload}
+          copy={sync.label}
+          onClick={() => show({ kind: 'account' })}
+        />
         <MenuRow
           title={offlineReady ? 'Ready offline' : 'Offline & iPhone setup'}
           icon={offlineReady ? ShieldCheck : Smartphone}
@@ -264,7 +270,7 @@ export function About() {
       </p>
       <Section name="Your privacy" />
       <p>
-        Workouts, measurements and preferences stay in this browser on this device. Removing the app,
+        Range saves locally. Optional account sync also stores a copy on ChatGPT Sites. Removing the app,
         clearing site data or running low on storage can erase them.
       </p>
       <MenuRow icon={Database} title="Keep a backup" onClick={() => show({ kind: 'backups' })} />
@@ -410,7 +416,7 @@ export function Backups() {
       {review && confirm && (
         <Confirm
           title="Replace local data?"
-          description="This replaces your workouts, routines, measurements and settings on this device. Save a backup first if you need to keep them."
+          description="This replaces your workouts, routines, measurements and settings on this device. If sync is on, this also updates the cloud profile. Save a backup first."
           action={restoring ? 'Restoring…' : 'Replace data'}
           busy={restoring}
           onCancel={() => {

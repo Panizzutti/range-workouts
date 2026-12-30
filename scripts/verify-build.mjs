@@ -38,6 +38,7 @@ for (const icon of [...manifest.icons, { src: '/apple-touch-icon.png', sizes: '1
 assert.equal((await serve('/sw.js')).headers.get('service-worker-allowed'), '/')
 assert.equal((await serve('/.openai/hosting.json')).status, 404)
 assert.equal((await serve('/lab.html')).status, 200)
+assert.equal((await serve('/api/profile')).status, 401)
 assert.equal((await serve('/api/access')).headers.get('cache-control'), 'private, no-store')
 assert.equal((await serve('/api/coach', { method: 'POST' })).status, 403)
 assert.equal(
@@ -143,6 +144,8 @@ for (const path of [...served, '/', '/?from=icon']) {
 }
 for (const path of [
   '/api/access',
+  '/api/profile',
+  '/signout-with-chatgpt',
   '/api/coach',
   '/signin-with-chatgpt',
   '/callback',

@@ -2,7 +2,7 @@
 
 [Open Range](https://range-workouts.placidwoodpecker5.chatgpt.site/) · [Exercise catalog](docs/Range-exercises.csv) · [Watch four demonstrations](docs/Range-coach.mp4) · [Pose Lab](https://range-workouts.placidwoodpecker5.chatgpt.site/lab.html)
 
-Range is a stretching and strength tracker for the iPhone Home Screen. Build a session by telling Coach what you need, hit Start and follow the countdown. Your workout log stays on your device.
+Range is a stretching and strength tracker for the iPhone Home Screen. Build a session by telling Coach what you need, hit Start and follow the countdown. Range saves locally first. You can also enable ChatGPT account sync.
 
 <p align="center">
   <img src="docs/up-side-bend.webp" width="31%" alt="Standing side bend with the left obliques highlighted">
@@ -28,6 +28,14 @@ Keep the app visible while training. The screen wake lock depends on iOS, batter
 At the end of a session, wait for **Saved on this device**. If the browser runs out of storage or another window has changed the profile, use **Back up unsaved changes** before closing that window. Save both profiles separately if you need changes from each one. A failed restore leaves the active profile in place.
 
 Safari and a Home Screen installation may keep separate data. Use the same icon each day. Back up before removing the app, clearing Safari data, changing devices or changing where you open Range. Storage can be evicted if space runs low. Reopen online and use **Settings → Offline & iPhone setup** to repair a missing download. If an update is waiting, close all Range windows after training and reopen.
+
+## Optional ChatGPT account sync
+
+Open **Settings → Account & sync** in the [hosted app](https://range-workouts.placidwoodpecker5.chatgpt.site/#account). Sign in with ChatGPT. Check the account and choose **Enable sync** to upload this device. On a new phone sign in with the same account and select **Use cloud copy**. If the cloud has a profile, choosing either copy replaces the other. Export a backup first. Use a personal device. Signing out leaves the locally accessible profile in place.
+
+Range saves on the device before syncing. With the app open, it checks after edits, when the network returns, on focus and periodically while visible. Finish or discard an active workout before syncing. If both copies changed, choose one in Settings. There is no automatic merge. **Turn off sync on this device** disconnects just this installation. **Delete cloud copy** removes the remote profile and leaves a version marker to prevent stale uploads. Other devices keep their local copies. Keep separate Files backups for recovery from accidental changes.
+
+The Sites Worker saves a JSON file per site-specific ChatGPT identity in the managed R2 bucket bound as `BUCKET`. The request limit is 5 MB. Files include history, measurements, notes, saved routines, schedule, preferences, custom moves and favorites. API usage, active timers and Files backup dates stay local. Site administrators may access stored information. This is separate from ChatGPT conversations and API billing. A static export has no account server. Never enable the storage binding on another host without a trusted identity gateway that removes client-supplied identity headers.
 
 ## Try a session
 
@@ -58,7 +66,7 @@ When constraints leave too few matches, Range reports the closest duration or ex
 
 Warm up with a few minutes of easy movement. Work at mild tension and keep breathing. Choose a stable surface, secure supports and a load you control. Read each guide before trying unfamiliar exercises. Stop for pain, tingling, numbness, dizziness or loss of control. Use qualified guidance for injuries, medical conditions, advanced movements and unfamiliar equipment. The demonstrations illustrate approximate positions. Automated geometry checks cannot verify that any movement is safe for an individual.
 
-Range uses IndexedDB with browser storage as a fallback. There is no shared training database. The site host still handles ordinary web requests. Full JSON backups include settings, custom variations, notes, measurements, sessions, routines and on-device usage counts. They are unencrypted. Keep backups private. Restore from Files after checking the preview. Restoring replaces the current profile on that device. The History CSV is for analysis. To move from Strong, export its CSV, then use **Settings → Import from Strong** to check units, map unfamiliar names and review entries.
+Range uses IndexedDB with browser storage as a fallback. Cloud sync is off until you choose a copy in Account & sync. The site host still handles ordinary web requests. Full JSON backups include settings, custom variations, notes, measurements, sessions, routines and on-device usage counts. They are unencrypted. Keep backups private. Restore from Files after checking the preview. Restoring replaces the current profile on that device. The History CSV is for analysis. To move from Strong, export its CSV, then use **Settings → Import from Strong** to check units, map unfamiliar names and review entries.
 
 The online coach sends the request, training preferences, eligible built-in movements and prior plan targets when relevant. Sharing a brief seven-day training summary requires a separate opt-in for each request. Responses use `store: false`. API billing and provider data policies apply. Avoid personal medical details. The local planner and ChatGPT paste flow work without a site API key.
 
